@@ -2,6 +2,7 @@
 
 Recreates some aspects of the trains from the great TrainCarts as a somewhat janky datapack.
 
+<img width="1232" height="673" alt="Riding on a train" src="https://raw.githubusercontent.com/satyrnidae/furnace-train-dp/refs/heads/worktree-crossings-spec/docs/traininrain15.avif" />
 
 *Choo choo! (The chains are missing because I /kill'd all the block displays by accident... oh well.)*
 
