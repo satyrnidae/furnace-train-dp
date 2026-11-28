@@ -16,6 +16,7 @@ function run {
 	scoreboard players operation #h train.tmp = @s train.dir
 	# A cart at the very top of a slope has feet a hair over the block, so its block is air and the rail is the one below
 	execute at @s align xyz if block ~ ~ ~ #minecraft:rails run function train:trace/step
+	execute at @s align xyz unless block ~ ~ ~ #minecraft:rails if function train:cross/marker/at run function train:trace/step
 	execute at @s align xyz unless block ~ ~ ~ #minecraft:rails if block ~ ~-1 ~ #minecraft:rails positioned ~ ~-1 ~ run function train:trace/step
 	function train:trace/unmark
 }
@@ -47,7 +48,7 @@ for (const [shape, s] of Object.entries(SHAPES)) {
 	}
 }
 const head = [
-	"\texecute unless block ~ ~ ~ #minecraft:rails run return 0",
+	"\texecute unless block ~ ~ ~ #minecraft:rails unless function train:cross/marker/at run return 0",
 	"\texecute unless score #conn train.tmp matches 1 if entity @e[type=#train:carts,tag=!train.mine,dx=0,dy=0,dz=0] run return run function train:trace/hit",
 	"\texecute if score #conn train.tmp matches 1 if entity @e[type=#train:carts,tag=train.lead_now,dx=0,dy=0,dz=0] run return run function train:trace/hit_lead",
 	"\texecute if score #n train.tmp >= #reach train.const run return 0",
@@ -63,7 +64,13 @@ for (const [shape, s] of Object.entries(SHAPES)) {
 		inside.push(`\texecute if score #n train.tmp matches 1 if score #h train.tmp matches ${HEAD[edge]} if block ~ ~ ~ #minecraft:rails[shape=${shape}] run return run function train:trace/${kind}_${edge}`);
 	}
 }
-emit.mcb("function step {\n" + head.concat(table, inside).join("\n") + "\n}");
+// A crossing block is walked straight in the heading it was entered with. A rail block that has no way on never gets here, the
+// unless guard keeps it out, and the plate test is only on the first line, which a rail block skips
+const cross = [];
+for (const d of ["n", "e", "s", "w"]) {
+	cross.push(`\texecute if score #h train.tmp matches ${HEAD[d]} unless block ~ ~ ~ #minecraft:rails run return run function train:trace/cross_${d}`);
+}
+emit.mcb("function step {\n" + head.concat(table, inside, cross).join("\n") + "\n}");
 
 // Moves one block in a direction and keeps walking. go tries the same level then one down, up tries one up only
 const MOVE = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] };
@@ -71,8 +78,13 @@ for (const [d, [dx, dz]] of Object.entries(MOVE)) {
 	const walk = (dy) => `\texecute positioned ~${dx} ~${dy} ~${dz} if block ~ ~ ~ #minecraft:rails run return run function train:trace/step`;
 	// #e keeps the direction the first block was left in, connect needs it
 	const set = `\tscoreboard players set #h train.tmp ${HEAD[d]}\n\texecute if score #n train.tmp matches 1 run scoreboard players set #e train.tmp ${HEAD[d]}`;
-	emit.mcb("function go_" + d + " {\n" + [set, walk(0), walk(-1)].join("\n") + "\n}");
+	// A crossing on the same level is entered the way a rail is. Flat only, so a plate one level down is no crossing for a walk
+	// coming off a slope
+	const plate = `\texecute positioned ~${dx} ~ ~${dz} if block ~ ~ ~ minecraft:heavy_weighted_pressure_plate if function train:cross/marker/at run return run function train:trace/step`;
+	emit.mcb("function go_" + d + " {\n" + [set, walk(0), plate, walk(-1)].join("\n") + "\n}");
 	emit.mcb("function up_" + d + " {\n" + [set, walk(1)].join("\n") + "\n}");
+	// Across a crossing, same level only. step ends the walk when the next block is neither a rail nor a crossing
+	emit.mcb("function cross_" + d + " {\n" + [set, `\texecute positioned ~${dx} ~ ~${dz} run return run function train:trace/step`].join("\n") + "\n}");
 }
 %%>
 
@@ -122,6 +134,7 @@ function connect_keep {
 function connect_go {
 	scoreboard players set #n train.tmp 0
 	execute at @s align xyz if block ~ ~ ~ #minecraft:rails run function train:trace/step
+	execute at @s align xyz unless block ~ ~ ~ #minecraft:rails if function train:cross/marker/at run function train:trace/step
 	execute at @s align xyz unless block ~ ~ ~ #minecraft:rails if block ~ ~-1 ~ #minecraft:rails positioned ~ ~-1 ~ run function train:trace/step
 }
 

@@ -10,5 +10,7 @@ module.exports = {
     rootDescription: say('train.advancement.root.description', 'Attach minecarts together in trains!', 'yellow'),
     chainGangTitle: say('train.advancement.chain_gang.title', 'Chain Gang'),
     chainGangDescription: say('train.advancement.chain_gang.description', 'Attach two carts with a chain'),
+    crossingTitle: say('train.advancement.crossing.title', 'Minecart Crossing'),
+    crossingDescription: say('train.advancement.crossing.description', 'Craft a railroad crossing with two rails'),
   },
 };

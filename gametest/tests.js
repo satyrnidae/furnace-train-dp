@@ -1,20 +1,29 @@
-// Test manifest. Read by gametest/generate.js for the structures, environments and instances, and imported by src/train_test.mcb for the
-// poll function of each test.
-// Every test is one test instance with its own environment, but the runner starts them all at once, and the scenarios share one arena, tags and
-// scores. So each test gets a window on a global tick clock, start below, and its poll does nothing before it. Windows do not overlap,
-// and a test that fails or times out can't hold up the next one. The clock only runs once the arena chunks are loaded, see gt_tick in
-// generate.js. The structure holds a start test block, a
-// command block the start block powers, an accept test block and a fail test block. The command block repeats a poll function, which
-// counts ticks and runs the steps below. A step is [age, function under train_test], age 1 is the first tick. Before each step the
-// score #ok train_test is 1, a step fails the test by setting it to 0. The last step passing accepts the test.
-// All scenarios build their stage at the origin marker at 100 64 100, see lib/begin in train_test.mcb. The structure is only the scaffold.
-// t33 polls the follower every 3 ticks while the pair goes around the U, a reversal lasts longer than that
+// Test manifest. Read by gametest/generate.js for the structures, environments and instances, and imported by
+// src/train_test.mcb for the poll function of each test. Every test is one test instance with its own environment, and
+// the scenarios share one arena, tags and scores. The 26.x runner makes a batch of each environment and runs the
+// batches one at a time, in an order of its own that changes from run to run. Each test gets a window on a global tick
+// clock, start below, and its poll does nothing before it. A test the runner reaches after its window opened runs at
+// once, and whatever the last test left in the arena is still there, so lib/begin clears the stage, the pack's crossing
+// markers included. The clock only runs once the arena chunks are loaded, see gt_tick in generate.js. The structure
+// holds a start test block, a command block the start block powers, an accept test block and a fail test block. The
+// command block repeats a poll function, which counts ticks and runs the steps below. A step is [age, function under
+// train_test], age 1 is the first tick. Before each step the score #ok train_test is 1, a step fails the test by
+// setting it to 0. The last step passing accepts the test. All scenarios build their stage at the origin marker at 100
+// 64 100, see lib/begin in train_test.mcb. The structure is only the scaffold. t33 polls the follower every 3 ticks
+// while the pair goes around the U, a reversal lasts longer than that
 const hairpinWatch = [];
 for (let age = 4; age <= 240; age += 3) hairpinWatch.push([age, "t33/watch"]);
 // t35 and t36 poll the gaps between coupled carts every 4 ticks, a squeeze lasts longer than that
 const gapWatch = (last) => {
 	const steps = [];
 	for (let age = 4; age <= last; age += 4) steps.push([age, "bunch/watch"]);
+	return steps;
+};
+
+// One step a tick from age `from` to `to`, for a watch that has to see the tick something happens
+const everyTick = (from, to, fn) => {
+	const steps = [];
+	for (let age = from; age <= to; age++) steps.push([age, fn]);
 	return steps;
 };
 
@@ -64,6 +73,7 @@ const gametest = {
 		{ id: "t27_brake_with_followers", steps: [[1, "t27/start"], [401, "t27/check"]] },
 		{ id: "t28_furnace_follower", steps: [[1, "t28/start"], [401, "t28/check"]] },
 		{ id: "t29_chunk_claims", steps: [[1, "chunk/start"], [60, "chunk/claimed"], [61, "chunk/derail"], [90, "chunk/released"]] },
+		{ id: "t98_chunk_claims_crossing", steps: [[1, "chunk/start"], [60, "chunk/claimed"], [61, "chunk/plate"], [100, "chunk/plate_kept"]] },
 		{ id: "t30_break_stalled", steps: [[1, "t30/start"], [3, "t30/still"], [40, "t30/check"]] },
 		{ id: "t31_blip_holds", steps: [[1, "t31/start"], [40, "t31/check"]] },
 		{ id: "t32_creative_cut", steps: [[1, "t32/start"], [3, "t32/check"]] },
@@ -96,6 +106,35 @@ const gametest = {
 		{ id: "t69_chain_corner", steps: [[1, "t69/start"], [41, "t69/check"]] },
 		{ id: "t70_chain_curve", steps: [[1, "t70/start"], [41, "t70/check"]] },
 		{ id: "t71_stage_reset", steps: [[1, "t71/start"], [3, "t71/reset"], [6, "t71/check"]] },
+		{ id: "t72_crossing_item", steps: [[1, "cross/item"]] },
+		{ id: "t73_crossing_register", steps: [[1, "cross/register"]] },
+		{ id: "t74_crossing_break_drop", steps: [[1, "cross/break_start"], [12, "cross/break_check"]] },
+		{ id: "t75_crossing_break_creative", steps: [[1, "cross/creative_start"], [12, "cross/creative_check"]] },
+		{ id: "t76_crossing_ray", steps: [[1, "cross/ray"]] },
+		{ id: "t77_trace_brake_crossing", steps: [[1, "t77/start"], [501, "t77/check"]] },
+		{ id: "t78_trace_plain_plate", steps: [[1, "t78/run"]] },
+		{ id: "t79_connect_crossing", steps: [[1, "t79/start"], [2, "t79/check"]] },
+		{ id: "trace_crossing_start_head", steps: [[1, "cross/start_head"]] },
+		{ id: "trace_crossing_start_follower", steps: [[1, "cross/start_follower_start"], [2, "cross/start_follower_check"]] },
+		{ id: "t80_crossing_carry_x", steps: [[1, "t80/start"], ...everyTick(2, 39, "lib/exit_watch_x"), [40, "t80/check"]] },
+		{ id: "t81_crossing_carry_z", steps: [[1, "t81/start"], ...everyTick(2, 39, "lib/exit_watch_z"), [40, "t81/check"]] },
+		{ id: "t82_plain_plate_stalls", steps: [[1, "t82/start"], [40, "t82/check"]] },
+		{ id: "t83_crossing_ignore_tag", steps: [[1, "t83/start"], [40, "t83/check"]] },
+		{ id: "t84_crossing_slow_cart", steps: [[1, "t84/start"], [10, "t84/check"]] },
+		{ id: "t85_crossing_diagonal", steps: [[1, "t85/start"], [3, "t85/check"]] },
+		{ id: "t86_crossing_cross_traffic", steps: [[1, "t86/start"], [3, "t86/check"]] },
+		{ id: "t87_crossing_train", steps: [[1, "t87/start"], [200, "t87/check"]] },
+		{ id: "t88_crossing_teleport_no_shove", steps: [[1, "t88/start"], [3, "t88/move"], [5, "t88/check"]] },
+		{ id: "t89_crossing_ignore_inside", steps: [[1, "t89/start"], [3, "t89/tag"], [4, "t89/tagged"], [5, "t89/untag"], [7, "t89/check"]] },
+		{ id: "t90_crossing_follower_settles", steps: [[1, "t90/start"], [100, "t90/check"], [120, "t90/end"]] },
+		{ id: "t91_crossing_yield_head", steps: [[1, "t91/start"], [300, "t91/check"]] },
+		{ id: "t92_crossing_release", steps: [[1, "t92/run"]] },
+		{ id: "t93_trace_brake_on_crossing", steps: [[1, "t93/start"], [501, "t93/check"]] },
+		{ id: "t94_crossing_both_axes", steps: [[1, "t94/start"], ...everyTick(2, 39, "lib/exit_watch_x"), [40, "t94/east"],
+			...everyTick(41, 79, "lib/exit_watch_z"), [80, "t94/north"], ...everyTick(81, 119, "lib/exit_watch_x"), [120, "t94/west"]] },
+		{ id: "t95_stage_clears_crossings", steps: [[1, "t95/start"], [3, "t95/plain"], [5, "t95/check"]] },
+		{ id: "t96_crossing_pack_display", steps: [[1, "t96/run"]] },
+		{ id: "t97_crossing_pack_drop", steps: [[1, "t97/start"], [12, "t97/check"]] },
 		// Last on purpose, running the load function sets the sweep grace again so nothing after this can count on a sweep. New tests go above it
 		{ id: "t38_chunkload_reload", steps: [[1, "chunk/reload_unset"], [2, "chunk/reload_kept"], [3, "chunk/reload_done"]] },
 	],

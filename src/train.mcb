@@ -1,6 +1,6 @@
 # Furnace minecart trains. Couple carts with a chain, cut them with shears, and a train follows its head with a chain block between
 # each pair. A head furnace refuels from coal in a chest cart behind it, stops on unpowered powered rails and keeps the chunks around
-# the train forceloaded, unless #chunkload on train.const is 0.
+# the train forceloaded, unless #chunkload on train.config is 0.
 #
 # Click handling: a function can't see the clicked entity, and a sneaking click on a minecart is a pass so no advancement fires. While
 # a player sneaks with a coupler or shears, carts in reach get an interaction entity parked on them, and its interaction data is the click.
@@ -38,11 +38,18 @@ function load minecraft:load {
 	scoreboard players set #stop train.const <%u(2.5)%>
 	scoreboard players set #hit train.const <%u(0.1)%>
 	scoreboard players set #10 train.const 10
-	# Debug, 1 turns braking off so a head-on can be tested
-	scoreboard players set #noavoid train.const 0
-	# Chunk loading, 0 off and anything else on. Flip it with /scoreboard players set #chunkload train.const 0. Only set here when unset so a
+	# Debug, 1 turns braking off so a head-on can be tested. Only set here when unset so a reload keeps it
+	execute unless score #noavoid train.config = #noavoid train.config run scoreboard players set #noavoid train.config 0
+	# Chunk loading, 0 off and anything else on. Flip it with /scoreboard players set #chunkload train.config 0. Only set here when unset so a
 	# reload keeps what was chosen. Off, the sweep frees every claim on the next pass, or once the grace below runs out after a reload
-	execute unless score #chunkload train.const = #chunkload train.const run scoreboard players set #chunkload train.const 1
+	# A world from before the option moved to train.config brings its choice along
+	execute unless score #chunkload train.config = #chunkload train.config if score #chunkload train.const = #chunkload train.const run scoreboard players operation #chunkload train.config = #chunkload train.const
+	scoreboard players reset #chunkload train.const
+	execute unless score #chunkload train.config = #chunkload train.config run scoreboard players set #chunkload train.config 1
+	# Crossing visuals, 1 draws the crossing texture of the resource pack and anything else draws base game rails. Only set
+	# here when unset so a reload keeps what was chosen. Read when a crossing is placed, crossings already down keep what
+	# they were drawn with
+	execute unless score #resourcepack train.config = #resourcepack train.config run scoreboard players set #resourcepack train.config 0
 	# After a restart carts load a few ticks after the forced chunks do, so skip sweeping for a while, 20 passes of 5 ticks
 	scoreboard players set #grace train.tmp 20
 }
@@ -87,6 +94,7 @@ function tick minecraft:tick {
 
 	execute as @e[type=minecraft:furnace_minecart,tag=!train.follower,tag=!global.ignore,tag=!global.ignore.pos] at @s run function train:head/rail
 	execute as @e[type=#train:carts,tag=train.follower,tag=!global.ignore,tag=!global.ignore.pos] at @s run function train:follow/tick
+	function train:cross/tick
 	execute as @e[type=minecraft:furnace_minecart,tag=!train.follower,tag=!global.ignore] run function train:fuel/check
 	# Orphans are rare, the check runs once a second
 	execute if score #p20 train.tmp matches 0 run execute as @e[type=minecraft:block_display,tag=train.chain] run function train:chain/check

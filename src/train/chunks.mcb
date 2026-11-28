@@ -4,7 +4,7 @@
 # A chunk that was already forceloaded is remembered as not ours and never removed. Only the overworld, nether and end are handled.
 # Chunk keys are fake players named c<dimension>_<x>_<z> on train.cgen, stamp, and train.cpres, 0 ours and 1 already forced.
 # The registry of claimed chunks is the list train:chunks active.
-# The pass only calls head while #chunkload on train.const isn't 0. The sweep always runs, so turning it off frees every claim.
+# The pass only calls head while #chunkload on train.config isn't 0. The sweep always runs, so turning it off frees every claim.
 
 import ../../scale.js
 import ../objectives.js
@@ -12,7 +12,7 @@ import ../objectives.js
 # Every fifth tick, from train:tick
 function pass {
 	# The sweep runs even with chunk loading off, nothing is touched so it releases what was claimed
-	execute unless score #chunkload train.const matches 0 as @e[type=#train:carts,tag=!train.follower,tag=!global.ignore] if score @s train.id = @s train.id at @s run function train:chunks/head
+	execute unless score #chunkload train.config matches 0 as @e[type=#train:carts,tag=!train.follower,tag=!global.ignore] if score @s train.id = @s train.id at @s run function train:chunks/head
 	function train:chunks/sweep
 }
 
@@ -23,10 +23,11 @@ function head {
 	execute as @e[type=#train:carts,tag=train.follower] if score @s train.prev = #h train.tmp run scoreboard players set #has train.tmp 1
 	execute if score #has train.tmp matches 0 run return 0
 	# Any cart off the rails means derailed. Nothing gets touched then, so the sweep frees every chunk.
-	# The rail is in the block at the cart or the one below, the top of a slope puts the cart a bit over its rail
+	# The rail is in the block at the cart or the one below, the top of a slope puts the cart a bit over its rail. A crossing plate
+	# counts as rail, see cross/marker/at
 	scoreboard players set #derail train.tmp 0
 	scoreboard players set #transit train.tmp 0
-	execute unless block ~ ~ ~ #minecraft:rails unless block ~ ~-1 ~ #minecraft:rails run scoreboard players set #derail train.tmp 1
+	execute unless block ~ ~ ~ #minecraft:rails unless block ~ ~-1 ~ #minecraft:rails unless function train:cross/marker/at run scoreboard players set #derail train.tmp 1
 	scoreboard players operation #cur train.tmp = @s train.id
 	function train:chunks/scan_walk
 	# A follower holding for the head in another dimension is waiting to cross. The head lands off a rail there, which is no derail while
@@ -45,7 +46,7 @@ function scan_walk {
 # As a follower, at it
 function scan_visit {
 	execute if score @s train.lost matches 1.. run scoreboard players set #transit train.tmp 1
-	execute unless block ~ ~ ~ #minecraft:rails unless block ~ ~-1 ~ #minecraft:rails run scoreboard players set #derail train.tmp 1
+	execute unless block ~ ~ ~ #minecraft:rails unless block ~ ~-1 ~ #minecraft:rails unless function train:cross/marker/at run scoreboard players set #derail train.tmp 1
 	scoreboard players operation #cur train.tmp = @s train.id
 	function train:chunks/scan_walk
 }

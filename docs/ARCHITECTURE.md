@@ -57,15 +57,21 @@ Every `.mcb` file puts its header description first, then one import block, then
 
 `minecraft:load` runs every module's `function load minecraft:load`. `train.mcb` declares only the shared objectives `train.tmp` and `train.const` and the constants. Each module declares its own objectives from `src/objectives.js`.
 
-Config scores in `train.const`:
+Constants in `train.const`:
 
 | Holder | Meaning | Default |
 |---|---|---|
 | `#spacing` | Gap between carts, 2 blocks | set each load |
-| `#chunkload` | 0 off, anything else on | 1 when unset, kept over `/reload` |
-| `#noavoid` | 1 turns braking off, for testing | 0 |
 | `#holdmax` | Ticks a follower holds for a leader in another dimension | 60 |
 | `#period`, `#reach`, `#stop`, `#hit` | Collision avoidance, see avoid.mcb | set each load |
+
+Options an operator sets are in `train.config`. All are kept over `/reload`:
+
+| Holder | Meaning | Default |
+|---|---|---|
+| `#chunkload` | 0 off, anything else on | 1 when unset |
+| `#noavoid` | 1 turns braking off, for testing | 0 when unset |
+| `#resourcepack` | 1 draws crossings with the resource pack model and gives crossing items in a player's inventory its model, applied by the `train:cross/item/changed` advancement on each inventory change, anything else draws base game rails | 0 when unset |
 
 ### Tick
 
@@ -75,9 +81,11 @@ Config scores in `train.const`:
 2. `crash/tick`: two furnaces of different trains meeting hard explode.
 3. `avoid/tick`: look-ahead braking for heads, before `head/rail` so an unpowered rail still wins.
 4. Click catchers: stored clicks run `click/hit`.
-5. `head/rail` for every head, `follow/tick` for every follower, `fuel/check` for heads.
-6. `chain/check`, once every 20 ticks, frees orphaned chain displays.
-7. `click/arm`, then the tick counters, and every fifth tick `chunks/pass`.
+5. `head/rail` for every head, `follow/tick` for every follower.
+6. `cross/tick`: markers, then every cart. After head and follower control so the axis lock has the last word on Motion.
+7. `fuel/check` for heads.
+8. `chain/check`, once every 20 ticks, frees orphaned chain displays.
+9. `click/arm`, then the tick counters, and every fifth tick `chunks/pass`.
 
 Entities tagged `global.ignore` or `global.ignore.pos` are skipped by head and follower control.
 
@@ -101,6 +109,12 @@ Entities tagged `global.ignore` or `global.ignore.pos` are skipped by head and f
 | `avoid.mcb` | Heads trace the rail ahead and cap their speed to stop 2.5 blocks short of a foreign cart |
 | `trace.mcb` | Rail path tracer, curves and slopes followed exactly. Also `connect`, which finds whether a follower's rails lead to its leader, and train marking |
 | `crash.mcb` | Collision explosions for furnaces of different trains closing at 0.1 blocks per tick or more. No block is touched |
+| `ray.mcb` | Raycast util. Each cast is declared in `src/ray.js` with a target block, a hit function and a step limit, and `ray/<name>/cast` walks from the eyes through `#train:ray/pass` and calls the hit function at a target block. No macros at run time. Used by crossing placement |
+| `cross.mcb` | Rail crossings, the module hooks. See Crossings |
+| `cross/item.mcb` | The crossing item, its recipe, the unlock and the Minecart Crossing advancement, and the resource pack model pass |
+| `cross/marker.mcb` | The marker on a crossing plate, the rails or pack display drawn on it, and the removal that goes with the plate |
+| `cross/place.mcb` | Placement, the advancement and the raycast that finds the placed plate |
+| `cross/carry.mcb` | The carry that holds a cart on one axis through the block |
 | `fuel.mcb` | Tops up a head from coal or charcoal in a chest cart behind it |
 | `chunks.mcb` | Forceloading around coupled trains |
 
@@ -119,9 +133,10 @@ Per cart scores:
 | `train.gap`, `train.chk`, `train.tdir` | Braking: path gap, tick of the last trace, heading it looked along |
 | `train.halt`, `train.smx`, `train.smz`, `train.spx`, `train.spz` | Head hold state, saved motion and push |
 | `train.ox`, `train.oy`, `train.oz` | Where a chain display hangs from its follower while the leader is away |
+| `train.cax`, `train.cv` | Crossing axis, 1 x or 2 z, unset outside a crossing, and the signed speed along it in ten thousandths |
 | `train.sel` | Player's selected leader mid-coupling |
 
-Tags: `train.follower`, `train.chain`, `train.hit`, `train.target`, `train.lead_now`, `train.me`, `train.boom`, `train.hold_now`. Other tags are short lived markers used by the walks in `trace.mcb` and `follow.mcb`.
+Tags: `train.follower`, `train.chain`, `train.hit`, `train.target`, `train.lead_now`, `train.me`, `train.boom`, `train.hold_now`, `train.crossing` on crossing markers. Other tags are short lived markers used by the walks in `trace.mcb` and `follow.mcb`.
 
 Chunk keys are fake players named `c<dimension>_<x>_<z>` on `train.cgen` and `train.cpres`. Storage `train:chunks` holds the registry of claimed chunks in `active`. Storage `train:tmp` holds scratch values such as `pos`, `train:chunk` the macro args, and `train:drop` the chain drop.
 
@@ -138,6 +153,39 @@ A follower copies the leader's speed along the line to it, plus a correction tow
 - A gap held at the break distance too long breaks the chain too.
 
 The chain display sits at the midpoint of the pair, raised 0.4. Its y scale is the length and a 90 degree x rotation lays it along the aim.
+
+## Crossings
+
+A crossing is a heavy weighted pressure plate, the iron one, with `train:{crossing:1b}` in its custom data, set between rails on all four sides. Rail physics cannot cross two tracks, so a cart in the block is held on one axis and carried through. The plate keeps working as a plate.
+
+Marker lifecycle:
+
+- A `minecraft:marker` tagged `train.crossing` sits at the floor center of each crossing plate. It is the crossing; a plain plate has none.
+- `cross/marker/register` summons one on an unmarked plate. `cross/marker/at` returns 1 when a block has one, else 0.
+- `cross/marker/check` runs per marker each tick. When the plate is gone it calls `cross/marker/remove`, which converts the drop and kills the marker. That is the single hook for anything that goes with a crossing.
+
+Placement:
+
+- The advancement `train:cross/place/placed` fires on `placed_block` when the held item has the crossing data and the block is a heavy weighted plate. It runs `cross/place/on_placed`, which revokes it and calls `cross/place/ray`.
+- `cross/place/ray` casts the util ray, `ray/place_xing/cast`, at heavy weighted plates for 6 blocks in 0.1 steps. `cross/place/hit` runs at each plate on the ray. An unmarked one gets a marker and ends the walk, a marked one is passed. The ray goes over or through every block in `#train:ray/pass`: `#minecraft:replaceable`, rails, plates, signs, buttons, carpets, small flowers, torches, redstone wire, levers and tripwire. A rail is 2/16 tall and a player on the track aiming between two rails looks through the rail blocks first. Any other block is solid and ends the walk.
+- A look that enters the target's block less than a step above its floor can step from the block before straight into the block under it. So a walk ending in a solid block tests the point 0.1 up as a target too, which is how an unmarked plate is found there.
+- The recipe reaches the book through `train:cross/item/unlock`, a hidden advancement with an `inventory_changed` criterion on a rail and `train:cross/item/crossing` as its reward. `train:root` can't carry it, a player in an older world already has root. The module's uninstall revokes it, so a reinstall grants it again.
+- Only a placement by a player registers. A plate placed by a dispenser or command has no marker.
+
+Carry, per cart not tagged `global.ignore` or `global.ignore.pos`:
+
+- Member means the block at the cart's own position is a marked plate. A cart half over the edge is still on its rail.
+- `cross/carry/enter` picks the axis from Motion on entry. The dominant component wins, x on a tie. Under 0.02 blocks per tick nothing is stored and the cart is left to vanilla.
+- `cross/carry/hold` each tick zeroes Motion on the cross axis and snaps that position to the block center. The snap on a furnace cart also rewrites the sampler's last position, so the sampler does not read it as speed.
+- The stored speed is written back along the axis every tick, because the game halves Motion off a rail. It is written once more on leaving, in `cross/carry/release`, since the halving lands before the move.
+- A follower keeps the Motion the pack already wrote this tick. Inside the follow deadband nothing is written, and only the axis lock applies. A head with `train.halt` 3 keeps its own Motion the same way.
+- On leaving, a follower or any halted head, `train.halt` 1 and up, keeps its own Motion.
+- The release only happens within 1 block of a marker, so a cart teleported out of a crossing gets no shove.
+- `cross/carry/forget` resets `train.cax` and `train.cv`. `cross/tick` also calls it for carts tagged `global.ignore` or `global.ignore.pos` that still hold state, since the carry never visits them again.
+
+The tracer in `trace.mcb` treats a marked plate at the same level as a rail block and walks straight across it in the heading it entered with. A plate one level down is no crossing for a walk coming off a slope. Braking and `trace/connect` see through crossings that way.
+
+Drop conversion: breaking a crossing drops a plain plate. `cross/marker/remove` finds plain plate items within 1.5 blocks, with no custom data, no `global.ignore` tag and an `Age` under 10 ticks, and runs `item modify` with `cross/item/crossing_item` on them. Creative drops nothing, so nothing converts.
 
 ## Portal transit
 
@@ -181,6 +229,7 @@ Follows the [datapack conventions](https://mc-datapacks.github.io/en/):
 - Environment: `GAMETEST_SERVER` a folder with `server.jar`, `GAMETEST_JAVA` a Java 25 executable, `GAMETEST_TESTS` a filter, default `train_test:*`. `node gametest/fetch-server.js` downloads the jar.
 - Each run gets its own folder under `server/runs`, with its own port and `server.properties`, so concurrent runs don't collide. It is removed on exit.
 - A function that fails to load, or a registry error, fails the run.
+- The crossing tests are `t72` to `t95` and the `trace_crossing_*` ones. The runner takes one test at a time, and the clock gate orders the windows.
 - The test namespace builds from `gametest/mc` and never into `data/`. A leftover `data/train_test` fails the run.
 
 ## Gotchas
@@ -190,6 +239,7 @@ Follows the [datapack conventions](https://mc-datapacks.github.io/en/):
 - mcb has no top level `load {}`. Each file uses `function load minecraft:load`, and mcb merges them into the tag.
 - In templates, negative script values need `word` args and `Number()` arithmetic, not `int`.
 - A function cannot see which entity was clicked. That is why `click.mcb` exists.
+- A marker lookup with `align xyz` and a `dx=0,dy=0,dz=0` box misses a floor level marker, the box starts at the floor and the entity hitbox is empty. Use `positioned ~0.5 ~ ~0.5` and `distance=..0.5`, as `cross/marker/at` does.
 - A furnace cart zeroes its push the moment fuel runs out, so `fuel.mcb` tops up while fuel is above 0.
 - Vanilla carts shove each other when hitboxes inflated by 0.2 touch, about 1.4 blocks apart. The spacing of 2 blocks stays outside that.
 

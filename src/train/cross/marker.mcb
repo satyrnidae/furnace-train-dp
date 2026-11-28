@@ -1,0 +1,63 @@
+# The marker on a crossing plate and what is drawn on it. A marker is what makes a plate a crossing, the rails drawn on
+# it are only for looks. Removing the marker is the one hook for everything that goes with a crossing.
+
+# At any point inside a block. The marker sits at the floor, a dy=0 box starts there and misses it, so the lookup is by
+# distance from the center. 1 when the block is a heavy weighted plate with a marker in it, else 0
+function at {
+	execute align xyz if block ~ ~ ~ minecraft:heavy_weighted_pressure_plate positioned ~0.5 ~ ~0.5 if entity @e[type=minecraft:marker,tag=train.crossing,distance=..0.5] run return 1
+	return 0
+}
+
+# At any point inside a block. Marks a heavy weighted plate that has no marker yet, at the block center and floor
+function register {
+	execute align xyz if block ~ ~ ~ minecraft:heavy_weighted_pressure_plate positioned ~0.5 ~ ~0.5 unless entity @e[type=minecraft:marker,tag=train.crossing,distance=..0.5] run function train:cross/marker/create
+}
+
+# At the center and floor of a plate block that has no marker. The marker and what is drawn on the plate, the crossing
+# texture with #resourcepack on train.config at 1, else the two rails of the base game
+function create {
+	summon minecraft:marker ~ ~ ~ {Tags:["train.crossing"]}
+	execute if score #resourcepack train.config matches 1 run return run function train:cross/marker/draw_pack
+	function train:cross/marker/draw_x
+	function train:cross/marker/draw_z
+}
+
+# One item display of the pack's crossing model, see resourcepack assets train items/crossing_flat, the held item uses
+# the upright crossing. The model is a flat quad at 1/16 inside its block, the rail height. An item display is centered
+# on its model, so half a block up puts the quad on the floor, and a hair more lifts it clear of the plate top
+function draw_pack {
+	summon minecraft:item_display ~ ~0.502 ~ {Tags:["train.crossing_display"],item:{id:"minecraft:stick",count:1,components:{"minecraft:item_model":"train:crossing_flat"}}}
+}
+
+# A rail model already lies at 1/16 inside its block, the same height as the top of an unpressed plate and as the rails
+# around it, so the displays go on the plate with no lift beyond a hair. Full block size, so they meet the neighbors.
+# The hair is 0.002, doubled for the second so the two don't z-fight where they overlap. A block display starts at its
+# corner, hence the half block back on x and z
+REPEAT (['x', 'z']) as a {
+	function draw_<%a%> {
+		summon minecraft:block_display ~ ~ ~ {Tags:["train.crossing_display"],block_state:{id:"minecraft:rail",properties:{shape:"<%a == 'x' ? 'east_west' : 'north_south'%>"}},transformation:{translation:[-0.5f,<%a == 'x' ? 0.002 : 0.004%>f,-0.5f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}
+	}
+}
+
+# As a marker, at it
+function check {
+	execute unless block ~ ~ ~ minecraft:heavy_weighted_pressure_plate run function train:cross/marker/remove
+}
+
+# As a marker, at it, its plate is gone. The single hook for anything that goes with a crossing. A plain plate that
+# dropped in the last 10 ticks within 1.5 blocks is the broken crossing. It turns into the crossing item, unless it is
+# tagged global.ignore. Nothing drops in creative, so nothing converts then
+function remove {
+	execute as @e[type=minecraft:item,tag=!global.ignore,distance=..1.5,nbt={Item:{id:"minecraft:heavy_weighted_pressure_plate"}}] unless data entity @s Item.components."minecraft:custom_data" run function train:cross/marker/convert
+	kill @e[tag=train.crossing_display,distance=..1]
+	kill @s
+}
+
+# As a dropped plain plate item
+function convert {
+	execute store result score #age train.tmp run data get entity @s Age
+	execute if score #age train.tmp matches ..9 run item modify entity @s contents train:cross/item/crossing_item
+	# With the resource pack on, the drop comes out with the pack's model and no glint at once, not on its next pass
+	# through a player
+	execute if score #age train.tmp matches ..9 if score #resourcepack train.config matches 1 run item modify entity @s contents train:cross/item/crossing_model
+}
