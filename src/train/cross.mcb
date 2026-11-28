@@ -1,8 +1,9 @@
-# Rail crossings. A heavy weighted pressure plate with the crossing item data, placed between four rails, carries carts
-# straight through on both axes. See docs/superpowers/specs/2026-11-27-crossings-design.md. This file holds the module
-# hooks, the files under cross/ hold the rest: item for the crossing item, its recipe and the advancements, marker for
-# the marker and the rails drawn on the plate with their removal, place for the placement raycast, carry for holding a
-# cart on one axis through the block.
+# Rail crossings. A heavy weighted pressure plate with the crossing item data is a crossing. It carries carts
+# straight through on both axes, and is meant to sit between four rails. See
+# docs/superpowers/specs/2026-11-27-crossings-design.md. This file holds the module hooks, the files under cross/ hold
+# the rest: item for the crossing item, its recipe and the advancements, marker for the marker and the rails drawn on
+# the plate with their removal, place for the placement raycast, carry for holding a cart on one axis through the
+# block.
 
 import ../objectives.js
 
