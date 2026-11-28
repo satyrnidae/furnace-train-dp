@@ -2,7 +2,7 @@
 
 Recreates some aspects of the trains from the great TrainCarts as a somewhat janky datapack.
 
-<!-- todo: Insert animation of me riding a train here -->
+
 *Choo choo! (The chains are missing because I /kill'd all the block displays by accident... oh well.)*
 
 
@@ -30,7 +30,8 @@ This datapack's code was developed with a big ol' plagiarism machine (Claude Cod
 
 Craft two Rails in any pattern to create a Rail Crossing. Place it where two tracks meet, between the rails on all four sides, and carts roll straight through on both axes.
 
-<!-- TODO: Add an image here thru GitHub's web interface -->
+<img width="430" height="328" alt="Screenshot 2026-11-28 170441" src="https://github.com/user-attachments/assets/0bdd5aa4-f81b-429c-92df-2fbaa39b8f77" />
+
 *Rail crossings use the Heavy Weighted Pressure Plate as their base model. If you enable the texture pack, they get a custom item model too! You can see those in the hotbar slots.*
 
 - The Rail Crossing uses a Heavy Weighted Pressure Plate as its base, and still emits a redstone signal when driven over.
@@ -38,7 +39,8 @@ Craft two Rails in any pattern to create a Rail Crossing. Place it where two tra
 - By default a crossing draws two base game rails on the plate. If you want to use the custom textures from the resource pack, run `/scoreboard players set #resourcepack train.config 1`. You will have to replace any crossings you have already placed, as their display will not update.
 - If a crossing stops carrying carts, it has lost its marker. As an operator, run `/execute positioned <x y z> run function train:cross/marker/register` on the plate's coordinates.
 
-<!-- todo: Add an animation of the trains going thru a rail section -->
+<img width="1232" height="673" alt="railroadxing" src="https://github.com/user-attachments/assets/157f811d-b4a4-4d7b-bfd6-f1c5588ffa90" />
+
 *Criss-cross!*
 
 ## Uninstalling
