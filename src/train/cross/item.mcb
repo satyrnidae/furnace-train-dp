@@ -42,7 +42,7 @@ advancement changed {
 			"conditions": {
 				"items": [{
 					"items": "minecraft:heavy_weighted_pressure_plate",
-					"predicates": {"minecraft:custom_data": {"train": {"crossing": 1}}}
+					"predicates": {"minecraft:custom_data": "{train:{crossing:1b}}"}
 				}]
 			}
 		}
