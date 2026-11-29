@@ -17,7 +17,7 @@ function tick {
 
 # As a head, at it
 function head {
-	execute if score #noavoid train.const matches 1 run return 0
+	execute if score #noavoid train.config matches 1 run return 0
 	execute if score @s train.halt matches 1..2 run return 0
 	# No heading yet, so no direction to look along. A head parked at a station learns it the first time it moves
 	execute unless score @s train.dir = @s train.dir run return 0

@@ -8,5 +8,5 @@ module.exports = {
 	eqConstScoreboardName: "train.eq.const",
 	// Name of the folder or zip in the world, for the uninstall function to disable
 	packName: "furnace-train-dp",
-	header: "# Furnace Minecart Trains, data pack prototype\n# Built using mc-build (https://github.com/mc-build/mc-build)",
+	header: "# Furnace Minecart Trains data pack\n# Built using mc-build (https://github.com/mc-build/mc-build)",
 };

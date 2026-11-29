@@ -1,0 +1,107 @@
+# The crossing item, the recipe that makes it and the advancements around it. The upright crossing is the model of the
+# held item with #resourcepack on, see model. The flat one is what marker draws on the plate.
+
+import ../../text/cross.js
+import ../../text/advancement.js
+
+# Sets the crossing data and name on any stack, the recipe result and the drop conversion carry the same components
+item_modifier crossing_item {
+	"type": "minecraft:set_components",
+	"components": <%crossText.components%>
+}
+
+# The flat crossing picture as the item model and no glint, so it reads as a normal item, for #resourcepack on
+# train.config at 1. A client with no resource pack shows a missing model for it, so it is never part of the recipe
+# result and goes on only while the option is on, see model
+item_modifier crossing_model {
+	"type": "minecraft:set_components",
+	"components": {"minecraft:item_model": "train:crossing", "minecraft:enchantment_glint_override": false}
+}
+
+# Two rails, any order
+json recipe crossing {
+	"type": "minecraft:crafting_shapeless",
+	"category": "redstone",
+	"ingredients": [
+		"minecraft:rail",
+		"minecraft:rail"
+	],
+	"result": {
+		"id": "minecraft:heavy_weighted_pressure_plate",
+		"count": 1,
+		"components": <%crossText.components%>
+	}
+}
+
+# Fires when a crossing item enters or changes in a player's inventory, by pickup, craft or move. A criterion can't read
+# a score, so on_changed does the #resourcepack check. Revoked at once by on_changed, so it fires again on the next change
+advancement changed {
+	"criteria": {
+		"crossing": {
+			"trigger": "minecraft:inventory_changed",
+			"conditions": {
+				"items": [{
+					"items": "minecraft:heavy_weighted_pressure_plate",
+					"predicates": {"minecraft:custom_data": "{train:{crossing:1b}}"}
+				}]
+			}
+		}
+	},
+	"rewards": {
+		"function": "train:cross/item/on_changed"
+	}
+}
+
+# As a player, reward of changed. Revokes it so it can fire again, then gives the held crossings the model while
+# #resourcepack on train.config is 1. The model change is an inventory change too, so this runs once more and finds
+# nothing to change
+function on_changed {
+	advancement revoke @s only train:cross/item/changed
+	execute if score #resourcepack train.config matches 1 run function train:cross/item/model
+}
+
+# As a player. The crossing item in any inventory slot or the off hand gets the model. A lookup per slot, an empty slot
+# costs one failed items test
+function model {
+	REPEAT (0, 35) as i {
+		execute if items entity @s container.<%i%> *[minecraft:custom_data~{train:{crossing:1b}}] run item modify entity @s container.<%i%> train:cross/item/crossing_model
+	}
+	execute if items entity @s weapon.offhand *[minecraft:custom_data~{train:{crossing:1b}}] run item modify entity @s weapon.offhand train:cross/item/crossing_model
+}
+
+# Puts the recipe in a player's book when rails are in their inventory. Root can't carry it, a player of an older
+# version already has root and its reward never fires again, and this one fires on the next inventory change of anyone,
+# new or not. Hidden, no display and no parent
+advancement unlock {
+	"criteria": {
+		"rail": {
+			"trigger": "minecraft:inventory_changed",
+			"conditions": {
+				"items": [{"items": "minecraft:rail"}]
+			}
+		}
+	},
+	"rewards": {
+		"recipes": ["train:cross/item/crossing"]
+	}
+}
+
+# Crafting the crossing, by the recipe and not by the item, so a plate renamed by hand doesn't count. Granted by the
+# game, announced
+advancement minecart_crossing {
+	"display": {
+		"title": <%advText.crossingTitle%>,
+		"description": <%advText.crossingDescription%>,
+		"icon": {"id": "minecraft:rail"},
+		"frame": "task",
+		"show_toast": true,
+		"announce_to_chat": true
+	},
+	"parent": "train:root",
+	"criteria": {
+		"craft": {
+			"trigger": "minecraft:recipe_crafted",
+			"conditions": {"recipes": ["train:cross/item/crossing"]}
+		}
+	}
+}

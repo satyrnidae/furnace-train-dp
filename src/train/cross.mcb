@@ -1,0 +1,37 @@
+# Rail crossings. A heavy weighted pressure plate with the crossing item data is a crossing. It carries carts
+# straight through on both axes, and is meant to sit between four rails. See
+# docs/superpowers/specs/2026-11-27-crossings-design.md. This file holds the module hooks, the files under cross/ hold
+# the rest: item for the crossing item, its recipe and the advancements, marker for the marker and the rails drawn on
+# the plate with their removal, place for the placement raycast, carry for holding a cart on one axis through the
+# block.
+
+import ../objectives.js
+
+# Every marker once a tick, then every cart, called from train:tick after the follower line so the carry has the last
+# word on Motion
+function tick {
+	execute as @e[type=minecraft:marker,tag=train.crossing] at @s run function train:cross/marker/check
+	execute as @e[type=#train:carts,tag=!global.ignore,tag=!global.ignore.pos] at @s run function train:cross/carry/carry
+	# A cart that got an ignore tag inside a crossing is never visited again, and its state would be stale by the time the
+	# tag goes. The scores are the pack's own, dropping them touches no entity data
+	execute as @e[type=#train:carts,tag=global.ignore,scores={train.cax=1..}] run function train:cross/carry/forget
+	execute as @e[type=#train:carts,tag=global.ignore.pos,scores={train.cax=1..}] run function train:cross/carry/forget
+}
+
+# Per cart axis and signed speed while inside a crossing
+function load minecraft:load {
+	REPEAT (objectives.cross) as o {
+		scoreboard objectives add train.<%o%> dummy
+	}
+}
+
+# Removes this module's markers and objectives. The unlock goes too, so a reinstall grants it again
+function uninstall train:uninstall {
+	kill @e[type=minecraft:marker,tag=train.crossing]
+	kill @e[tag=train.crossing_display]
+	advancement revoke @a only train:cross/item/unlock
+	advancement revoke @a only train:cross/item/changed
+	REPEAT (objectives.cross) as o {
+		scoreboard objectives remove train.<%o%>
+	}
+}

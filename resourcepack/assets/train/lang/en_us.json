@@ -1,8 +1,11 @@
 {
   "train.advancement.chain_gang.description": "Attach two carts with a chain",
   "train.advancement.chain_gang.title": "Chain Gang",
+  "train.advancement.crossing.description": "Craft a railroad crossing with two rails",
+  "train.advancement.crossing.title": "Minecart Crossing",
   "train.advancement.root.description": "Attach minecarts together in trains!",
   "train.advancement.root.title": "Furnace Train Carts",
+  "train.cross.item": "Rail Crossing",
   "train.link.cancelled": "Coupler: cancelled",
   "train.link.coupled": "Coupled",
   "train.link.first": "Coupler: click the cart behind it",

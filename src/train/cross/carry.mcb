@@ -1,0 +1,117 @@
+# Carrying a cart through a crossing, run for every cart from tick. Per cart state is train.cax, the axis, and train.cv,
+# the signed speed.
+
+import ../../../scale.js
+import ../../math.mcbt
+
+# As a cart that is not ignored, at it. Membership is the block at the cart's own position, a cart half over the edge is
+# on its rail and rail physics owns it. Outside a crossing this is one failed block test, plus a score test for state
+# left from the last crossing
+function carry {
+	execute if block ~ ~ ~ minecraft:heavy_weighted_pressure_plate if function train:cross/marker/at run return run function train:cross/carry/inside
+	execute if score @s train.cax matches 1.. run function train:cross/carry/leave
+}
+
+# As a cart in a crossing block, at it
+function inside {
+	execute unless score @s train.cax matches 1.. run function train:cross/carry/enter
+	execute if score @s train.cax matches 1.. run function train:cross/carry/hold
+}
+
+# As a cart new to a crossing. The axis is the dominant Motion component, x on a tie, and the signed speed along it is
+# kept in ten thousandths. Under 0.02 there is nothing to hold and nothing is stored
+function enter {
+	data modify storage train:tmp m set from entity @s Motion
+	execute store result score #mx train.tmp run data get storage train:tmp m[0] 10000
+	execute store result score #mz train.tmp run data get storage train:tmp m[2] 10000
+	# The Motion tag can hold junk from a jam, nothing real passes 0.4, see head/resume
+	clamp #mx train.tmp -4000 4000
+	clamp #mz train.tmp -4000 4000
+	abs #ax train.tmp #mx train.tmp
+	abs #az train.tmp #mz train.tmp
+	execute if score #ax train.tmp >= #az train.tmp if score #ax train.tmp matches 200.. run return run function train:cross/carry/enter_x
+	execute if score #az train.tmp > #ax train.tmp if score #az train.tmp matches 200.. run function train:cross/carry/enter_z
+}
+
+REPEAT (['x', 'z']) as a {
+	function enter_<%a%> {
+		scoreboard players set @s train.cax <%a == 'x' ? 1 : 2%>
+		scoreboard players operation @s train.cv = #m<%a%> train.tmp
+	}
+}
+
+# As a cart in a crossing with an axis
+function hold {
+	function train:cross/carry/level
+	execute if score @s train.cax matches 1 run return run function train:cross/carry/hold_x
+	function train:cross/carry/hold_z
+}
+
+# As a cart in a crossing. A plate has no collision, so the cart would sink to the floor and sit 1/16 lower than on a
+# rail, which reads as derailing. Puts it on the floor plus 1/16, the height a cart rides a flat rail at. Floor is the
+# unit position less its remainder in a block, the scoreboard modulo floors
+function level {
+	data modify storage train:tmp pos set from entity @s Pos
+	execute store result score #y train.tmp run data get storage train:tmp pos[1] <%UNIT%>
+	scoreboard players operation #r train.tmp = #y train.tmp
+	scoreboard players operation #r train.tmp %= #unit train.const
+	scoreboard players operation #y train.tmp -= #r train.tmp
+	scoreboard players add #y train.tmp <%UNIT / 16%>
+	execute store result entity @s Pos[1] double <%1 / UNIT%> run scoreboard players get #y train.tmp
+}
+
+# The cross axis is zeroed and its position snapped to the block center. Pos is written with store, which keeps Motion.
+# The stored speed goes back on the axis, except for a follower and a yielding head, whose Motion the pack already wrote
+# this tick
+REPEAT (['x', 'z']) as a {
+	function hold_<%a%> {
+		data modify storage train:tmp pos set from entity @s Pos
+		execute store result score #h train.tmp run data get storage train:tmp pos[<%a == 'x' ? 2 : 0%>] <%UNIT%>
+		scoreboard players operation #r train.tmp = #h train.tmp
+		scoreboard players operation #r train.tmp %= #unit train.const
+		execute unless score #r train.tmp matches <%UNIT / 2%> run function train:cross/carry/snap_<%a == 'x' ? 'z' : 'x'%>
+		data modify storage train:tmp m set from entity @s Motion
+		data modify storage train:tmp m[<%a == 'x' ? 2 : 0%>] set value 0.0d
+		data modify storage train:tmp m[1] set value 0.0d
+		execute unless entity @s[tag=train.follower] unless score @s train.halt matches 3 store result storage train:tmp m[<%a == 'x' ? 0 : 2%>] double 0.0001 run scoreboard players get @s train.cv
+		data modify entity @s Motion set from storage train:tmp m
+	}
+}
+
+# As a cart in a crossing, #h its position on axis c and #r the fraction, in units. Puts it on the block center on that
+# axis
+REPEAT (['x', 'z']) as c {
+	function snap_<%c%> {
+		scoreboard players operation #h train.tmp -= #r train.tmp
+		scoreboard players add #h train.tmp <%UNIT / 2%>
+		execute store result entity @s Pos[<%c == 'x' ? 0 : 2%>] double <%1 / UNIT%> run scoreboard players get #h train.tmp
+		# A position write is not a speed, the sampler would read it as one on its next tick, see head/snap
+		execute if entity @s[type=minecraft:furnace_minecart] run function train:cross/carry/sampled_<%c%>
+	}
+	function sampled_<%c%> {
+		execute store result score @s train.ppx run data get storage train:tmp pos[0] <%UNIT%>
+		execute store result score @s train.ppz run data get storage train:tmp pos[2] <%UNIT%>
+		scoreboard players operation @s train.pp<%c%> = #h train.tmp
+	}
+}
+
+# As a cart that left a crossing. Off a rail vanilla halves Motion on the ground before the move, not after it, so the
+# Motion written last is half gone by now. The stored speed goes back on the axis once more and the cart reaches the far
+# rail at the speed it came in with. Only next to a crossing, a cart that was teleported away did not roll out of one
+# and gets no shove. A follower keeps its own Motion, as in hold, and so does any halted head, head/rail owns those
+function leave {
+	execute unless entity @s[tag=train.follower] unless score @s train.halt matches 1.. if entity @e[type=minecraft:marker,tag=train.crossing,distance=..1] run function train:cross/carry/release
+	function train:cross/carry/forget
+}
+
+# As a cart. Drops its crossing state
+function forget {
+	scoreboard players reset @s train.cax
+	scoreboard players reset @s train.cv
+}
+
+# As a cart leaving a crossing on its own speed
+function release {
+	execute if score @s train.cax matches 1 run return run execute store result entity @s Motion[0] double 0.0001 run scoreboard players get @s train.cv
+	execute store result entity @s Motion[2] double 0.0001 run scoreboard players get @s train.cv
+}

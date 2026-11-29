@@ -25,7 +25,7 @@ function lib/begin {
 	execute positioned 100.5 64 100.5 run fill ~-1 ~ ~-4 ~46 ~12 ~24 minecraft:air
 	function train_test:lib/cleanup
 	kill @e[tag=tt.origin]
-	scoreboard players set #noavoid train.const 0
+	scoreboard players set #noavoid train.config 0
 	execute positioned 100.5 64 100.5 run summon minecraft:marker ~ ~ ~ {Tags:["tt","tt.origin"]}
 }
 
@@ -38,12 +38,40 @@ function lib/flat {
 # Removes everything the tests spawned, items too
 function lib/cleanup {
 	kill @e[tag=tt,tag=!tt.origin]
+	# The pack's own crossing markers only go a tick after their plate does, a stage that puts a plate back in the same
+	# block would keep one
+	kill @e[type=minecraft:marker,tag=train.crossing]
+	kill @e[tag=train.crossing_display]
 	execute at @e[tag=tt.origin,limit=1] run kill @e[type=minecraft:item,distance=..64]
 	execute in minecraft:the_nether positioned 100.5 64 100.5 run kill @e[type=minecraft:item,distance=..64]
 	scoreboard players set #pwatch train_test 0
 	# A test that turned chunk loading off and failed early must not leave it off for the next one. Only tests that start with lib/begin get
 	# this, one that doesn't must set #chunkload itself, as t38 does
-	scoreboard players set #chunkload train.const 1
+	scoreboard players set #chunkload train.config 1
+}
+
+# The last step of a test that leaves debris, after its checks. The next test's lib/begin is not enough: when a test
+# ends the runner drops every forceloaded chunk, and entities in the arena can be unloaded when the next test's cleanup
+# runs and come back after it. Then the stage is checked clean, so a test that leaves something behind fails itself and
+# not whichever test the runner picks next. The stage is cleared the way lib/begin does it first, a block that drops
+# when its support goes would drop in the next test. A failed step is left to the poll, which dumps the state and then
+# sweeps
+function lib/end {
+	execute unless score #ok train_test matches 1 run return 0
+	function train_test:lib/cleanup
+	execute positioned 100.5 64 100.5 run fill ~-1 ~ ~-4 ~46 ~12 ~24 minecraft:air
+	execute if entity @e[tag=tt,tag=!tt.origin] run function train_test:lib/fail {at:"lib/end#1"}
+	execute positioned 100.5 64 100.5 if entity @e[type=minecraft:item,distance=..64] run function train_test:lib/fail {at:"lib/end#2"}
+	execute if entity @e[type=minecraft:marker,tag=train.crossing] run function train_test:lib/fail {at:"lib/end#3"}
+	execute if entity @e[tag=train.crossing_display] run function train_test:lib/fail {at:"lib/end#4"}
+	function train_test:lib/cleanup
+}
+
+# The stage blocks of lib/begin, then lib/cleanup. Run at the end of a failed step, whose test never reaches its own
+# lib/end
+function lib/sweep {
+	execute positioned 100.5 64 100.5 run fill ~-1 ~ ~-4 ~46 ~12 ~24 minecraft:air
+	function train_test:lib/cleanup
 }
 
 # Macro, at names the assertion, function and the nth fail in it. Fails the step and says where. A step can trip several, the first one
@@ -172,7 +200,7 @@ function lib/ref_check {
 # t10 a real head-on, braking off. Two fueled furnaces meet in the middle
 function t10/start {
 	function train_test:lib/begin
-	scoreboard players set #noavoid train.const 1
+	scoreboard players set #noavoid train.config 1
 	function train_test:lib/flat
 	function train_test:lib/strip
 	function train_test:lib/ref
@@ -195,7 +223,7 @@ function t10/check {
 # t11 a touch below 0.1 blocks per tick just bumps
 function t11/start {
 	function train_test:lib/begin
-	scoreboard players set #noavoid train.const 1
+	scoreboard players set #noavoid train.config 1
 	function train_test:lib/flat
 	function train_test:lib/strip
 	execute at @e[tag=tt.origin,limit=1] run summon minecraft:furnace_minecart ~10 ~ ~ {Tags:["tt","tt.a"]}
@@ -705,7 +733,7 @@ function far/prep {
 function far/start {
 	function train_test:lib/cleanup
 	kill @e[tag=tt.origin]
-	scoreboard players set #noavoid train.const 0
+	scoreboard players set #noavoid train.config 0
 	execute unless loaded 25000000 64 100 run function train_test:lib/fail {at:"far/start#1"}
 	execute positioned 25000000.5 64 100.5 run summon minecraft:marker ~ ~ ~ {Tags:["tt","tt.origin"]}
 	function train_test:lib/flat
@@ -886,7 +914,7 @@ function self_check {
 	execute unless score #stop train.const matches <%u(2.5)%> run function train_test:lib/fail {at:"self_check#3"}
 	execute unless score #hit train.const matches <%u(0.1)%> run function train_test:lib/fail {at:"self_check#4"}
 	execute unless score #10 train.const matches 10 run function train_test:lib/fail {at:"self_check#5"}
-	execute unless score #noavoid train.const matches 0 run function train_test:lib/fail {at:"self_check#6"}
+	execute unless score #noavoid train.config matches 0 run function train_test:lib/fail {at:"self_check#6"}
 
 	execute at @e[tag=tt.origin,limit=1] run summon minecraft:hopper_minecart ~ ~ ~ {Tags:["tt","tt.probe"]}
 	execute at @e[tag=tt.origin,limit=1] run summon minecraft:tnt_minecart ~ ~ ~ {Tags:["tt","tt.probe"]}
@@ -1133,7 +1161,7 @@ function t28/check {
 function chunk/start {
 	function train_test:lib/cleanup
 	kill @e[tag=tt.origin]
-	scoreboard players set #noavoid train.const 0
+	scoreboard players set #noavoid train.config 0
 	scoreboard players set #ok train_test 1
 	execute unless loaded 3010 64 3004 run function train_test:lib/fail {at:"chunk/start#1"}
 	execute positioned 3010.5 64 3004.5 run summon minecraft:marker ~ ~ ~ {Tags:["tt","tt.origin"]}
@@ -1163,7 +1191,7 @@ function chunk/claimed {
 # #chunkload 0, the same train as t29 claims nothing. The test's own forced chunk stays forced
 function chunk/off_start {
 	function train_test:chunk/start
-	scoreboard players set #chunkload train.const 0
+	scoreboard players set #chunkload train.config 0
 }
 function chunk/off_check {
 	scoreboard players set #ok train_test 1
@@ -1178,31 +1206,46 @@ function chunk/off_check {
 }
 # Back on, the claims return without touching the train
 function chunk/on {
-	scoreboard players set #chunkload train.const 1
+	scoreboard players set #chunkload train.config 1
 }
 # Off again while the train holds its claims, the sweep frees them. The derail path is t29's
 function chunk/off {
-	scoreboard players set #chunkload train.const 0
+	scoreboard players set #chunkload train.config 0
 }
 # A reload runs the load function. Unset it comes back on, set to 0 it stays 0
 function chunk/reload_unset {
 	scoreboard players set #ok train_test 1
-	scoreboard players reset #chunkload train.const
+	scoreboard players reset #chunkload train.config
 	function train:load
-	execute unless score #chunkload train.const matches 1 run function train_test:lib/fail {at:"chunk/reload_unset#1"}
-	scoreboard players set #chunkload train.const 0
+	execute unless score #chunkload train.config matches 1 run function train_test:lib/fail {at:"chunk/reload_unset#1"}
+	scoreboard players set #chunkload train.config 0
 	function train:load
 }
 function chunk/reload_kept {
 	scoreboard players set #ok train_test 1
-	execute unless score #chunkload train.const matches 0 run function train_test:lib/fail {at:"chunk/reload_kept#1"}
+	execute unless score #chunkload train.config matches 0 run function train_test:lib/fail {at:"chunk/reload_kept#1"}
 }
 function chunk/reload_done {
-	scoreboard players set #chunkload train.const 1
+	scoreboard players set #chunkload train.config 1
 	scoreboard players set #ok train_test 1
 }
 function chunk/derail {
 	execute at @e[tag=tt.origin,limit=1] run setblock ~ ~ ~ minecraft:air
+}
+# A cart over a crossing plate is on its track, not derailed. The follower sits on a registered plate and the claims stay
+function chunk/plate {
+	execute at @e[tag=tt.origin,limit=1] run setblock ~ ~ ~ minecraft:heavy_weighted_pressure_plate
+	execute at @e[tag=tt.origin,limit=1] run function train:cross/marker/register
+}
+function chunk/plate_kept {
+	scoreboard players set #ok train_test 1
+	execute in minecraft:overworld store success score #q train_test run forceload query 2992 3004
+	execute unless score #q train_test matches 1 run function train_test:lib/fail {at:"chunk/plate_kept#1"}
+	execute in minecraft:overworld store success score #q train_test run forceload query 2992 3008
+	execute unless score #q train_test matches 1 run function train_test:lib/fail {at:"chunk/plate_kept#2"}
+	execute in minecraft:overworld store success score #q train_test run forceload query 3008 3008
+	execute unless score #q train_test matches 1 run function train_test:lib/fail {at:"chunk/plate_kept#3"}
+	function train_test:lib/cleanup
 }
 function chunk/released {
 	scoreboard players set #ok train_test 1
@@ -1469,7 +1512,7 @@ function lib/portal_flags {
 function lib/portal_stage {
 	function train_test:lib/cleanup
 	kill @e[tag=tt.origin]
-	scoreboard players set #noavoid train.const 0
+	scoreboard players set #noavoid train.config 0
 	execute unless loaded 820 64 800 run function train_test:lib/fail {at:"lib/portal_stage#1"}
 	execute positioned 800.5 64 800.5 run summon minecraft:marker ~ ~ ~ {Tags:["tt","tt.origin"]}
 	# Items left at the stage by an earlier test, cleanup above only reaches the arena at 100 100
@@ -2227,6 +2270,663 @@ function t71/check {
 }
 #endregion
 
+#region Crossings
+# t72 the crossing item modifier turns a plain heavy weighted plate into the crossing item, custom data and a name
+function cross/item {
+	function train_test:lib/begin
+	function train_test:lib/flat
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:armor_stand ~ ~ ~ {Tags:["tt","tt.x"]}
+	item replace entity @e[tag=tt.x,limit=1] weapon.mainhand with minecraft:heavy_weighted_pressure_plate
+	item modify entity @e[tag=tt.x,limit=1] weapon.mainhand train:cross/item/crossing_item
+	scoreboard players set #ok train_test 1
+	execute unless items entity @e[tag=tt.x,limit=1] weapon.mainhand *[minecraft:custom_data~{train:{crossing:1b}}] run function train_test:lib/fail {at:"cross/item#1"}
+	execute unless items entity @e[tag=tt.x,limit=1] weapon.mainhand *[minecraft:item_name~{translate:"train.cross.item"}] run function train_test:lib/fail {at:"cross/item#2"}
+	function train_test:lib/end
+}
+
+# Crossing stage after lib/begin and lib/flat, an x rail along the origin row from 0 to 20, a z rail at x 10 from -4 to
+# 4 and a plain plate at x 10. cross_stage marks it
+function lib/cross_plain {
+	function train_test:lib/begin
+	function train_test:lib/flat
+	execute at @e[tag=tt.origin,limit=1] run fill ~ ~ ~ ~20 ~ ~ minecraft:rail[shape=east_west]
+	execute at @e[tag=tt.origin,limit=1] run fill ~10 ~ ~-4 ~10 ~ ~4 minecraft:rail[shape=north_south]
+	execute at @e[tag=tt.origin,limit=1] run setblock ~10 ~ ~ minecraft:heavy_weighted_pressure_plate
+}
+function lib/cross_stage {
+	function train_test:lib/cross_plain
+	execute at @e[tag=tt.origin,limit=1] positioned ~10 ~ ~ run function train:cross/marker/register
+}
+
+# t73 register makes one marker per plate, none for a plain plate it is not called at, none at a block that is no plate
+function cross/register {
+	function train_test:lib/cross_stage
+	execute at @e[tag=tt.origin,limit=1] positioned ~10 ~ ~ run function train:cross/marker/register
+	execute at @e[tag=tt.origin,limit=1] run setblock ~14 ~ ~2 minecraft:heavy_weighted_pressure_plate
+	execute at @e[tag=tt.origin,limit=1] positioned ~5 ~ ~ run function train:cross/marker/register
+	scoreboard players set #ok train_test 1
+	execute at @e[tag=tt.origin,limit=1] positioned ~10 ~ ~ store result score #n train_test if entity @e[type=minecraft:marker,tag=train.crossing,distance=..0.01]
+	execute unless score #n train_test matches 1 run function train_test:lib/fail {at:"cross/register#1"}
+	execute at @e[tag=tt.origin,limit=1] positioned ~14 ~ ~2 if entity @e[type=minecraft:marker,tag=train.crossing,distance=..1] run function train_test:lib/fail {at:"cross/register#2"}
+	execute at @e[tag=tt.origin,limit=1] positioned ~5 ~ ~ if entity @e[type=minecraft:marker,tag=train.crossing,distance=..1] run function train_test:lib/fail {at:"cross/register#3"}
+	execute at @e[tag=tt.origin,limit=1] positioned ~10 ~ ~ unless entity @e[type=minecraft:marker,tag=train.crossing,distance=..0.01] run function train_test:lib/fail {at:"cross/register#4"}
+	execute at @e[tag=tt.origin,limit=1] positioned ~10 ~ ~ store result score #at train_test run function train:cross/marker/at
+	execute unless score #at train_test matches 1 run function train_test:lib/fail {at:"cross/register#5"}
+	execute at @e[tag=tt.origin,limit=1] positioned ~14 ~ ~2 store result score #at train_test run function train:cross/marker/at
+	execute unless score #at train_test matches 0 run function train_test:lib/fail {at:"cross/register#6"}
+	# Two rails drawn on the one crossing, none anywhere else
+	execute at @e[tag=tt.origin,limit=1] positioned ~10 ~ ~ store result score #n train_test if entity @e[type=minecraft:block_display,tag=train.crossing_display,distance=..1]
+	execute unless score #n train_test matches 2 run function train_test:lib/fail {at:"cross/register#7"}
+	execute at @e[tag=tt.origin,limit=1] positioned ~10 ~ ~ store result score #n train_test if entity @e[type=minecraft:block_display,tag=train.crossing_display,distance=..100]
+	execute unless score #n train_test matches 2 run function train_test:lib/fail {at:"cross/register#8"}
+	# A block state the game fails to parse is dropped to air, so both rails are checked by shape
+	execute at @e[tag=tt.origin,limit=1] positioned ~10 ~ ~ unless entity @e[type=minecraft:block_display,tag=train.crossing_display,distance=..1,nbt={block_state:{id:"minecraft:rail",properties:{shape:"east_west"}}}] run function train_test:lib/fail {at:"cross/register#9"}
+	# north_south is the default state of a rail, so the game stores it as the plain id
+	execute at @e[tag=tt.origin,limit=1] positioned ~10 ~ ~ unless entity @e[type=minecraft:block_display,tag=train.crossing_display,distance=..1,nbt={block_state:"minecraft:rail"}] run function train_test:lib/fail {at:"cross/register#10"}
+	function train_test:lib/end
+}
+
+# t74 breaking the plate removes the marker and turns a young plain plate drop within 1.5 blocks into the crossing item.
+# A drop 5 blocks away and one past 10 ticks of age stay plain, and so does a young one next to it tagged global.ignore
+function cross/break_start {
+	function train_test:lib/cross_stage
+	execute at @e[tag=tt.origin,limit=1] run setblock ~10 ~ ~ minecraft:air
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:item ~10.2 ~ ~0.2 {Age:0s,Item:{id:"minecraft:heavy_weighted_pressure_plate",count:1},Tags:["tt","tt.near"]}
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:item ~10.5 ~ ~3.5 {Age:0s,Item:{id:"minecraft:heavy_weighted_pressure_plate",count:1},Tags:["tt","tt.far"]}
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:item ~11.2 ~ ~0.5 {Age:200s,Item:{id:"minecraft:heavy_weighted_pressure_plate",count:1},Tags:["tt","tt.old"]}
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:item ~9.8 ~ ~-0.9 {Age:0s,Item:{id:"minecraft:heavy_weighted_pressure_plate",count:1},Tags:["tt","tt.ign","global.ignore"]}
+}
+function cross/break_check {
+	scoreboard players set #ok train_test 1
+	execute at @e[tag=tt.origin,limit=1] positioned ~10 ~ ~ if entity @e[type=minecraft:marker,tag=train.crossing,distance=..1] run function train_test:lib/fail {at:"cross/break_check#1"}
+	execute at @e[tag=tt.origin,limit=1] positioned ~10 ~ ~ if entity @e[type=minecraft:block_display,tag=train.crossing_display,distance=..1] run function train_test:lib/fail {at:"cross/break_check#7"}
+	execute unless items entity @e[tag=tt.near,limit=1] contents *[minecraft:custom_data~{train:{crossing:1b}}] run function train_test:lib/fail {at:"cross/break_check#2"}
+	execute if items entity @e[tag=tt.far,limit=1] contents *[minecraft:custom_data~{train:{crossing:1b}}] run function train_test:lib/fail {at:"cross/break_check#3"}
+	execute if items entity @e[tag=tt.old,limit=1] contents *[minecraft:custom_data~{train:{crossing:1b}}] run function train_test:lib/fail {at:"cross/break_check#4"}
+	execute unless entity @e[tag=tt.ign] run function train_test:lib/fail {at:"cross/break_check#5"}
+	execute if items entity @e[tag=tt.ign,limit=1] contents *[minecraft:custom_data~{train:{crossing:1b}}] run function train_test:lib/fail {at:"cross/break_check#6"}
+	function train_test:lib/end
+}
+
+# t75 the same break with no drop, as in creative. No marker left and nothing dropped
+function cross/creative_start {
+	function train_test:lib/cross_stage
+	execute at @e[tag=tt.origin,limit=1] run setblock ~10 ~ ~ minecraft:air
+}
+function cross/creative_check {
+	scoreboard players set #ok train_test 1
+	execute at @e[tag=tt.origin,limit=1] positioned ~10 ~ ~ if entity @e[type=minecraft:marker,tag=train.crossing,distance=..1] run function train_test:lib/fail {at:"cross/creative_check#1"}
+	execute at @e[tag=tt.origin,limit=1] if entity @e[type=minecraft:item,distance=..16] run function train_test:lib/fail {at:"cross/creative_check#2"}
+	function train_test:lib/end
+}
+
+# t76 the placement raycast from the eyes of a stand facing east. The plates sit in the eye layer, one block above the
+# stand's feet. Row A a lone plate gets a marker. Row B a stone block in the way, no marker. Row C a marked plate with
+# an unmarked one behind it, the ray goes on to the second and the first keeps exactly one marker. Row D at z 12 the
+# placement as a player does it, standing on the track and looking 30 degrees down at the floor 3 blocks east, through
+# two rail blocks, the plate one block further. Row E at z 16 a marker, which has its eyes at its feet, looking 20
+# degrees down from 0.59 east of the origin center and 0.7 up. Its steps go from 0.016 above the plate's floor in the
+# block before it to 0.018 below that floor, in the stone under the plate, and never sample the plate's own block
+function cross/ray {
+	function train_test:lib/begin
+	function train_test:lib/flat
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:armor_stand ~ ~ ~ {Tags:["tt","tt.x"],Rotation:[-90f,0f],NoGravity:1b}
+	execute at @e[tag=tt.origin,limit=1] run setblock ~3 ~ ~ minecraft:stone
+	execute at @e[tag=tt.origin,limit=1] run setblock ~3 ~1 ~ minecraft:heavy_weighted_pressure_plate
+	execute at @e[tag=tt.origin,limit=1] run setblock ~2 ~1 ~4 minecraft:stone
+	execute at @e[tag=tt.origin,limit=1] run setblock ~4 ~ ~4 minecraft:stone
+	execute at @e[tag=tt.origin,limit=1] run setblock ~4 ~1 ~4 minecraft:heavy_weighted_pressure_plate
+	execute at @e[tag=tt.origin,limit=1] run setblock ~2 ~ ~8 minecraft:stone
+	execute at @e[tag=tt.origin,limit=1] run setblock ~2 ~1 ~8 minecraft:heavy_weighted_pressure_plate
+	execute at @e[tag=tt.origin,limit=1] run setblock ~4 ~ ~8 minecraft:stone
+	execute at @e[tag=tt.origin,limit=1] run setblock ~4 ~1 ~8 minecraft:heavy_weighted_pressure_plate
+	execute at @e[tag=tt.origin,limit=1] positioned ~2 ~1 ~8 run function train:cross/marker/register
+	execute at @e[tag=tt.origin,limit=1] as @e[tag=tt.x,limit=1] store result score #r1 train_test run function train:cross/place/ray
+	execute at @e[tag=tt.origin,limit=1] positioned ~ ~ ~4 as @e[tag=tt.x,limit=1] store result score #r2 train_test run function train:cross/place/ray
+	execute at @e[tag=tt.origin,limit=1] positioned ~ ~ ~8 as @e[tag=tt.x,limit=1] store result score #r3 train_test run function train:cross/place/ray
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:armor_stand ~ ~ ~12 {Tags:["tt","tt.y"],Rotation:[-90f,30f],NoGravity:1b}
+	execute at @e[tag=tt.origin,limit=1] run fill ~-1 ~-1 ~12 ~5 ~-1 ~12 minecraft:stone
+	execute at @e[tag=tt.origin,limit=1] run fill ~ ~ ~12 ~2 ~ ~12 minecraft:rail[shape=east_west]
+	execute at @e[tag=tt.origin,limit=1] run setblock ~3 ~ ~12 minecraft:heavy_weighted_pressure_plate
+	execute at @e[tag=tt.origin,limit=1] positioned ~ ~ ~12 as @e[tag=tt.y,limit=1] run function train:cross/place/ray
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:marker ~ ~ ~16 {Tags:["tt","tt.z"],Rotation:[-90f,20f]}
+	execute at @e[tag=tt.origin,limit=1] run fill ~-1 ~-1 ~16 ~5 ~-1 ~16 minecraft:stone
+	execute at @e[tag=tt.origin,limit=1] run setblock ~3 ~ ~16 minecraft:heavy_weighted_pressure_plate
+	execute at @e[tag=tt.origin,limit=1] positioned ~0.59 ~0.7 ~16 as @e[tag=tt.z,limit=1] run function train:cross/place/ray
+	scoreboard players set #ok train_test 1
+	execute at @e[tag=tt.origin,limit=1] positioned ~3 ~1 ~ unless entity @e[type=minecraft:marker,tag=train.crossing,distance=..0.01] run function train_test:lib/fail {at:"cross/ray#1"}
+	execute at @e[tag=tt.origin,limit=1] positioned ~4 ~1 ~4 if entity @e[type=minecraft:marker,tag=train.crossing,distance=..0.01] run function train_test:lib/fail {at:"cross/ray#2"}
+	execute at @e[tag=tt.origin,limit=1] positioned ~4 ~1 ~8 unless entity @e[type=minecraft:marker,tag=train.crossing,distance=..0.01] run function train_test:lib/fail {at:"cross/ray#3"}
+	execute at @e[tag=tt.origin,limit=1] positioned ~2 ~1 ~8 store result score #n train_test if entity @e[type=minecraft:marker,tag=train.crossing,distance=..0.01]
+	execute unless score #n train_test matches 1 run function train_test:lib/fail {at:"cross/ray#4"}
+	# The return of the cast, 1 for a marked plate, 0 for a stone block in the way, 1 for the second plate past a marked
+	# one
+	execute unless score #r1 train_test matches 1 run function train_test:lib/fail {at:"cross/ray#7"}
+	execute unless score #r2 train_test matches 0 run function train_test:lib/fail {at:"cross/ray#8"}
+	execute unless score #r3 train_test matches 1 run function train_test:lib/fail {at:"cross/ray#9"}
+	execute at @e[tag=tt.origin,limit=1] positioned ~3 ~ ~12 unless entity @e[type=minecraft:marker,tag=train.crossing,distance=..0.01] run function train_test:lib/fail {at:"cross/ray#5"}
+	execute at @e[tag=tt.origin,limit=1] positioned ~3 ~ ~16 unless entity @e[type=minecraft:marker,tag=train.crossing,distance=..0.01] run function train_test:lib/fail {at:"cross/ray#6"}
+	# The plates in the eye layer stand on stone, they would drop when the next stage clears it
+	execute positioned 100.5 64 100.5 run fill ~-1 ~ ~-4 ~46 ~12 ~24 minecraft:air replace minecraft:heavy_weighted_pressure_plate
+	function train_test:lib/end
+}
+
+# t77 a head on the x strip brakes for a parked foreign cart at x 11 beyond a marked plate at x 10. The head stops about
+# x 8.5, short of the plate, and only if the walk goes through it. A cart at 16 proves nothing about the walk: the carry
+# takes the head onto the plate, a walk started there sees the cart either way and the head stops in time
+function t77/start {
+	function train_test:lib/cross_stage
+	function train_test:lib/head
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~11 ~ ~ {Tags:["tt","tt.x"]}
+}
+function t77/check {
+	function train_test:lib/stopped_short
+	# Short of the plate, whose block starts 9.5 from the origin center. A head that first sees the cart from the plate
+	# stops on it
+	execute store result score #ox train_test run data get entity @e[tag=tt.origin,limit=1] Pos[0] <%UNIT%>
+	scoreboard players operation #hx train_test -= #ox train_test
+	execute unless score #hx train_test matches ..<%u(9.5) - 1%> run function train_test:lib/fail {at:"t77/check#1"}
+	function train_test:lib/end
+}
+
+# t78 the same with a plain plate, the control. The walk ends at the plate, so the cart beyond it is never seen and the
+# gap stays clear
+function t78/run {
+	function train_test:lib/cross_plain
+	function train_test:lib/head
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~11 ~ ~ {Tags:["tt","tt.x"]}
+	scoreboard players set @e[tag=tt.h,limit=1] train.dir 1
+	execute as @e[tag=tt.h,limit=1] run function train:avoid/trace
+	scoreboard players set #ok train_test 1
+	execute unless entity @e[tag=tt.h,scores={train.gap=<%u(99)%>}] run function train_test:lib/fail {at:"t78/run#1"}
+	function train_test:lib/end
+}
+
+# trace_crossing_start_head a head standing inside the marked plate starts its walk there. The cart ahead is 4 blocks of
+# path away
+function cross/start_head {
+	function train_test:lib/cross_stage
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:furnace_minecart ~10 ~ ~ {Tags:["tt","tt.h"]}
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~14 ~ ~ {Tags:["tt","tt.x"]}
+	scoreboard players set @e[tag=tt.h,limit=1] train.dir 1
+	execute as @e[tag=tt.h,limit=1] run function train:avoid/trace
+	scoreboard players set #ok train_test 1
+	execute unless entity @e[tag=tt.h,scores={train.gap=<%u(4)%>}] run function train_test:lib/fail {at:"cross/start_head#1"}
+	function train_test:lib/end
+}
+
+# trace_crossing_start_follower a follower standing inside the marked plate, its leader coupled through the real link
+# code 4 blocks east. The follower reads east, 2
+function cross/start_follower_start {
+	function train_test:lib/cross_stage
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~10 ~ ~ {Tags:["tt","tt.f"]}
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~14 ~ ~ {Tags:["tt","tt.h"]}
+	function train_test:lib/couple_two
+}
+function cross/start_follower_check {
+	scoreboard players set #ok train_test 1
+	execute unless entity @e[tag=tt.f,scores={train.cdir=2}] run function train_test:lib/fail {at:"cross/start_follower#1"}
+	function train_test:lib/end
+}
+
+# t79 a follower and its leader coupled through the real link code on either side of a plate, 6 blocks of path, the
+# follower at x 7 and the leader at x 13. A marked plate carries the walk through and the follower reads the way to the
+# leader, east, 2. On the plain plate one row over, at z 3, the walk ends at the plate and there is no connection, 0
+function t79/start {
+	function train_test:lib/cross_stage
+	execute at @e[tag=tt.origin,limit=1] run fill ~6 ~ ~3 ~14 ~ ~3 minecraft:rail[shape=east_west]
+	execute at @e[tag=tt.origin,limit=1] run setblock ~10 ~ ~3 minecraft:heavy_weighted_pressure_plate
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~7 ~ ~ {Tags:["tt","tt.f"]}
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~13 ~ ~ {Tags:["tt","tt.h"]}
+	function train_test:lib/couple_two
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~7 ~ ~3 {Tags:["tt","tt.g"]}
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~13 ~ ~3 {Tags:["tt","tt.k"]}
+	execute as @e[tag=tt.k,limit=1] run function train:link/assign_id
+	scoreboard players operation #lead train.tmp = @e[tag=tt.k,limit=1] train.id
+	execute as @e[tag=tt.g,limit=1] run function train:link/apply
+}
+function t79/check {
+	scoreboard players set #ok train_test 1
+	execute unless entity @e[tag=tt.f,scores={train.cdir=2}] run function train_test:lib/fail {at:"t79/check#1"}
+	execute unless entity @e[tag=tt.g,scores={train.cdir=0}] run function train_test:lib/fail {at:"t79/check#2"}
+	function train_test:lib/end
+}
+
+# Cart tt.c relative to the origin marker, in units. Leaves #rx and #rz in train_test
+function lib/rel_c {
+	execute store result score #cx train_test run data get entity @e[tag=tt.c,limit=1] Pos[0] <%UNIT%>
+	execute store result score #cz train_test run data get entity @e[tag=tt.c,limit=1] Pos[2] <%UNIT%>
+	execute store result score #ox train_test run data get entity @e[tag=tt.origin,limit=1] Pos[0] <%UNIT%>
+	execute store result score #oz train_test run data get entity @e[tag=tt.origin,limit=1] Pos[2] <%UNIT%>
+	scoreboard players operation #rx train_test = #cx train_test
+	scoreboard players operation #rx train_test -= #ox train_test
+	scoreboard players operation #rz train_test = #cz train_test
+	scoreboard players operation #rz train_test -= #oz train_test
+}
+
+# A cart that rolled into a plate and stalled there. Alive and no more than 1.5 past the plate center
+function lib/stalled {
+	scoreboard players set #ok train_test 1
+	execute unless entity @e[tag=tt.c] run function train_test:lib/fail {at:"lib/stalled#1"}
+	function train_test:lib/rel_c
+	execute unless score #rx train_test matches ..<%u(11.5)%> run function train_test:lib/fail {at:"lib/stalled#2"}
+}
+
+# Run every tick while cart tt.c goes through a crossing on axis a. #ent is its carried speed, train.cv, while it has
+# crossing state, and #ext its Motion on the axis at the first poll after the state is gone. Ten thousandths, unset
+# until seen, lib/exit_reset unsets them
+REPEAT (['x', 'z']) as a {
+	function lib/exit_watch_<%a%> {
+		# Inside a crossing the cart rides at the rail height, 1/16 over the floor, and does not sink to the floor of the
+		# plate
+		execute if score @e[tag=tt.c,limit=1] train.cax matches 1.. run function train_test:lib/level_check
+		execute if score @e[tag=tt.c,limit=1] train.cax matches 1.. run return run scoreboard players operation #ent train_test = @e[tag=tt.c,limit=1] train.cv
+		execute unless score #ent train_test matches -2147483648..2147483647 run return 0
+		execute if score #ext train_test matches -2147483648..2147483647 run return 0
+		execute store result score #ext train_test run data get entity @e[tag=tt.c,limit=1] Motion[<%a == 'x' ? 0 : 2%>] 10000
+	}
+}
+function lib/level_check {
+	execute store result score #cy train_test run data get entity @e[tag=tt.c,limit=1] Pos[1] <%UNIT%>
+	execute store result score #oy train_test run data get entity @e[tag=tt.origin,limit=1] Pos[1] <%UNIT%>
+	scoreboard players operation #cy train_test -= #oy train_test
+	execute unless score #cy train_test matches <%u(0.0625)%> run function train_test:lib/fail {at:"lib/level_check"}
+}
+function lib/exit_reset {
+	scoreboard players reset #ent train_test
+	scoreboard players reset #ext train_test
+}
+
+# Macro, at names the assertion. The exit speed of lib/exit_watch is at least 91 percent of the entry speed and no more
+# than it, the same sign. The spec allows 5 percent, less one tick of rail drag of 0.96 for an empty cart. A cart that
+# lost half its speed off the rail fails
+function lib/exit_speed {
+	$execute unless score #ent train_test matches -2147483648..2147483647 run function train_test:lib/fail {at:"$(at)#entry"}
+	$execute unless score #ext train_test matches -2147483648..2147483647 run function train_test:lib/fail {at:"$(at)#exit"}
+	scoreboard players operation #e train_test = #ent train_test
+	scoreboard players operation #x train_test = #ext train_test
+	execute if score #e train_test matches ..-1 run scoreboard players operation #x train_test *= #-1 train.const
+	execute if score #e train_test matches ..-1 run scoreboard players operation #e train_test *= #-1 train.const
+	execute store result storage train_test:dump ent int 1 run scoreboard players get #ent train_test
+	execute store result storage train_test:dump ext int 1 run scoreboard players get #ext train_test
+	function train_test:lib/exit_say with storage train_test:dump
+	# One unit of slack, a negative Motion read back in ten thousandths floors away from 0
+	scoreboard players operation #e1 train_test = #e train_test
+	scoreboard players add #e1 train_test 1
+	$execute if score #x train_test > #e1 train_test run function train_test:lib/fail {at:"$(at)#over"}
+	scoreboard players operation #x train_test *= #100 train.const
+	scoreboard players set #91 train_test 91
+	scoreboard players operation #e train_test *= #91 train_test
+	$execute unless score #x train_test >= #e train_test run function train_test:lib/fail {at:"$(at)#under"}
+}
+function lib/exit_say {
+	$say gt dump exit speed entry=$(ent) exit=$(ext)
+}
+
+# t80 a cart rolling east from x 6 at 0.4 crosses the marked plate at x 10 onto the far rail. It leaves at the speed it
+# came in with, see lib/exit_speed. 40 ticks on it is at least 3 past the plate center and still on the row center
+function t80/start {
+	function train_test:lib/cross_stage
+	function train_test:lib/exit_reset
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~6 ~ ~ {Tags:["tt","tt.c"],Motion:[0.4d,0.0d,0.0d]}
+}
+function t80/check {
+	scoreboard players set #ok train_test 1
+	execute unless entity @e[tag=tt.c] run function train_test:lib/fail {at:"t80/check#1"}
+	function train_test:lib/rel_c
+	execute unless score #rx train_test matches <%u(13)%>.. run function train_test:lib/fail {at:"t80/check#2"}
+	execute unless score #rz train_test matches -<%u(0.05)%>..<%u(0.05)%> run function train_test:lib/fail {at:"t80/check#3"}
+	function train_test:lib/exit_speed {at:"t80/check#4"}
+	function train_test:lib/end
+}
+
+# t81 the same on the z rails, south from z -4 through the plate at z 0
+function t81/start {
+	function train_test:lib/cross_stage
+	function train_test:lib/exit_reset
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~10 ~ ~-4 {Tags:["tt","tt.c"],Motion:[0.0d,0.0d,0.4d]}
+}
+function t81/check {
+	scoreboard players set #ok train_test 1
+	execute unless entity @e[tag=tt.c] run function train_test:lib/fail {at:"t81/check#1"}
+	function train_test:lib/rel_c
+	execute unless score #rz train_test matches <%u(3)%>.. run function train_test:lib/fail {at:"t81/check#2"}
+	execute unless score #rx train_test matches <%u(10) - u(0.05)%>..<%u(10) + u(0.05)%> run function train_test:lib/fail {at:"t81/check#3"}
+	function train_test:lib/exit_speed {at:"t81/check#4"}
+	function train_test:lib/end
+}
+
+# t82 the t80 run over a plain plate, the control. Vanilla ground friction stalls the cart in the plate block
+function t82/start {
+	function train_test:lib/cross_plain
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~6 ~ ~ {Tags:["tt","tt.c"],Motion:[0.4d,0.0d,0.0d]}
+}
+function t82/check {
+	function train_test:lib/stalled
+	function train_test:lib/end
+}
+
+# t83 the t80 run on the marked plate with a cart tagged global.ignore, which the carry never touches. It stalls as on a
+# plain plate
+function t83/start {
+	function train_test:lib/cross_stage
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~6 ~ ~ {Tags:["tt","tt.c","global.ignore"],Motion:[0.4d,0.0d,0.0d]}
+}
+function t83/check {
+	function train_test:lib/stalled
+	function train_test:lib/end
+}
+
+# t84 a cart in the plate block at 0.01, under the 0.02 hold threshold. No state is stored and the cart is left alone
+function t84/start {
+	function train_test:lib/cross_stage
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~10 ~ ~ {Tags:["tt","tt.c"],Motion:[0.01d,0.0d,0.0d]}
+}
+function t84/check {
+	scoreboard players set #ok train_test 1
+	execute unless entity @e[tag=tt.c] run function train_test:lib/fail {at:"t84/check#1"}
+	execute if score @e[tag=tt.c,limit=1] train.cax matches -2147483648..2147483647 run function train_test:lib/fail {at:"t84/check#2"}
+	function train_test:lib/end
+}
+
+# t85 a diagonal entry. x 0.3 z 0.25 locks to x and loses its z Motion. A tie, 0.2 both ways, locks to x too. The tie
+# cart has a crossing of its own at x 16 z 3, two carts in one block would shove each other and break the tie before the
+# carry sees it
+function t85/start {
+	function train_test:lib/cross_stage
+	execute at @e[tag=tt.origin,limit=1] run setblock ~16 ~ ~3 minecraft:heavy_weighted_pressure_plate
+	execute at @e[tag=tt.origin,limit=1] positioned ~16 ~ ~3 run function train:cross/marker/register
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~10 ~ ~ {Tags:["tt","tt.c"],Motion:[0.3d,0.0d,0.25d]}
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~16 ~ ~3 {Tags:["tt","tt.d"],Motion:[0.2d,0.0d,0.2d]}
+}
+function t85/check {
+	scoreboard players set #ok train_test 1
+	execute unless entity @e[tag=tt.c,scores={train.cax=1}] run function train_test:lib/fail {at:"t85/check#1"}
+	execute store result score #m train_test run data get entity @e[tag=tt.c,limit=1] Motion[2] 10000
+	execute unless score #m train_test matches 0 run function train_test:lib/fail {at:"t85/check#2"}
+	execute unless entity @e[tag=tt.d,scores={train.cax=1}] run function train_test:lib/fail {at:"t85/check#3"}
+	# Back on the row center, the first tick put it 0.125 south of it
+	function train_test:lib/rel_c
+	execute unless score #rz train_test matches -<%u(0.05)%>..<%u(0.05)%> run function train_test:lib/fail {at:"t85/check#4"}
+	function train_test:lib/end
+}
+
+# t86 cross traffic, one cart east and one south in the same block. Each locks to its own axis and both survive the
+# shove. They sit 0.4 apart on both axes, a cart only pushes another that is within 37 degrees of its facing, so the
+# first tick's Motion reaches the carry unshoved
+function t86/start {
+	function train_test:lib/cross_stage
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~9.8 ~ ~0.2 {Tags:["tt","tt.c"],Motion:[0.3d,0.0d,0.0d]}
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~10.2 ~ ~-0.2 {Tags:["tt","tt.d"],Motion:[0.0d,0.0d,0.3d]}
+}
+function t86/check {
+	scoreboard players set #ok train_test 1
+	execute unless entity @e[tag=tt.c,scores={train.cax=1}] run function train_test:lib/fail {at:"t86/check#1"}
+	execute unless entity @e[tag=tt.d,scores={train.cax=2}] run function train_test:lib/fail {at:"t86/check#2"}
+	function train_test:lib/end
+}
+
+# t87 a fueled head pushing east from x 5 with two followers coupled through the real link code. The x rails run on to
+# 44 so the head has somewhere to go. Each follower gets a chain display as chain/spawn makes it, a broken chain takes
+# its display along. All three end up at least 3 past the plate, both chains intact and both gaps about 2
+function t87/start {
+	function train_test:lib/cross_stage
+	execute at @e[tag=tt.origin,limit=1] run fill ~21 ~ ~ ~44 ~ ~ minecraft:rail[shape=east_west]
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:furnace_minecart ~5 ~ ~ {Tags:["tt","tt.h"],Fuel:3000s,PushX:1.0d,PushZ:0.0d}
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~3 ~ ~ {Tags:["tt","tt.f"]}
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~1 ~ ~ {Tags:["tt","tt.g"]}
+	function train_test:lib/couple_three
+	function train_test:lib/chain_for {f:"tt.f",d:"tt.d",id:"minecraft:iron_chain"}
+	function train_test:lib/chain_for {f:"tt.g",d:"tt.e",id:"minecraft:iron_chain"}
+}
+function t87/check {
+	scoreboard players set #ok train_test 1
+	execute store result score #ox train_test run data get entity @e[tag=tt.origin,limit=1] Pos[0] <%UNIT%>
+	REPEAT (['h', 'f', 'g']) as c {
+		execute store result score #x train_test run data get entity @e[tag=tt.<%c%>,limit=1] Pos[0] <%UNIT%>
+		scoreboard players operation #x train_test -= #ox train_test
+		execute unless score #x train_test matches <%u(13)%>.. run function train_test:lib/fail {at:"t87/check#<%c%>"}
+	}
+	execute unless score @e[tag=tt.f,limit=1] train.prev matches -2147483648..2147483647 run function train_test:lib/fail {at:"t87/check#1"}
+	execute unless score @e[tag=tt.g,limit=1] train.prev matches -2147483648..2147483647 run function train_test:lib/fail {at:"t87/check#2"}
+	execute store result score #n train_test if entity @e[type=minecraft:block_display,tag=train.chain]
+	execute unless score #n train_test matches 2 run function train_test:lib/fail {at:"t87/check#3"}
+	function train_test:lib/spacing_check
+	function train_test:lib/end
+}
+
+# t88 a carried cart teleported away from the crossing, its state still set, gets no shove from the release on its next
+# tick. Its Motion is set to 0 with the teleport and stays 0
+function t88/start {
+	function train_test:lib/cross_stage
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~10 ~ ~ {Tags:["tt","tt.c"],Motion:[0.3d,0.0d,0.0d]}
+}
+function t88/move {
+	scoreboard players set #ok train_test 1
+	execute unless entity @e[tag=tt.c,scores={train.cax=1}] run function train_test:lib/fail {at:"t88/move#1"}
+	execute at @e[tag=tt.origin,limit=1] run tp @e[tag=tt.c,limit=1] ~16 ~ ~
+	data merge entity @e[tag=tt.c,limit=1] {Motion:[0.0d,0.0d,0.0d]}
+}
+function t88/check {
+	scoreboard players set #ok train_test 1
+	execute if score @e[tag=tt.c,limit=1] train.cax matches -2147483648..2147483647 run function train_test:lib/fail {at:"t88/check#1"}
+	execute store result score #m train_test run data get entity @e[tag=tt.c,limit=1] Motion[0] 10000
+	execute unless score #m train_test matches 0 run function train_test:lib/fail {at:"t88/check#2"}
+	function train_test:lib/end
+}
+
+# t89 a carried cart tagged global.ignore.pos inside the crossing and held still by whoever tagged it. Its state goes
+# while it is ignored, and once the tag is gone the carry finds it at rest and leaves it so, no stale speed is written
+# back
+function t89/start {
+	function train_test:lib/cross_stage
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~10 ~ ~ {Tags:["tt","tt.c"],Motion:[0.3d,0.0d,0.0d]}
+}
+function t89/tag {
+	scoreboard players set #ok train_test 1
+	execute unless entity @e[tag=tt.c,scores={train.cax=1}] run function train_test:lib/fail {at:"t89/tag#1"}
+	tag @e[tag=tt.c,limit=1] add global.ignore.pos
+	data merge entity @e[tag=tt.c,limit=1] {Motion:[0.0d,0.0d,0.0d]}
+}
+function t89/tagged {
+	scoreboard players set #ok train_test 1
+	execute if score @e[tag=tt.c,limit=1] train.cax matches -2147483648..2147483647 run function train_test:lib/fail {at:"t89/tagged#1"}
+}
+function t89/untag {
+	scoreboard players set #ok train_test 1
+	tag @e[tag=tt.c,limit=1] remove global.ignore.pos
+}
+function t89/check {
+	scoreboard players set #ok train_test 1
+	execute store result score #m train_test run data get entity @e[tag=tt.c,limit=1] Motion[0] 10000
+	execute unless score #m train_test matches 0 run function train_test:lib/fail {at:"t89/check#1"}
+	function train_test:lib/end
+}
+
+# t90 a follower that settles inside the crossing. Its parked leader is at x 12, so 2 blocks of spacing put the follower
+# on the plate center. It starts at 7.5 and comes in at about 0.1. The follower controller writes its Motion every tick
+# and the carry only locks the axis, so it comes to rest at x 10. A stored entry speed would push it through the block
+# and back, never at rest. Checked twice, 20 ticks apart, so a swing that happens to turn at the center does not pass
+function t90/start {
+	function train_test:lib/cross_stage
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~7.5 ~ ~ {Tags:["tt","tt.f"]}
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~12 ~ ~ {Tags:["tt","tt.h"]}
+	function train_test:lib/couple_two
+}
+function t90/check {
+	scoreboard players set #ok train_test 1
+	execute unless entity @e[tag=tt.f,tag=train.follower] run function train_test:lib/fail {at:"t90/check#1"}
+	function train_test:lib/rel_f
+	execute unless score #rx train_test matches <%u(9.85)%>..<%u(10.15)%> run function train_test:lib/fail {at:"t90/check#2"}
+	execute store result score #m train_test run data get entity @e[tag=tt.f,limit=1] Motion[0] 10000
+	execute unless score #m train_test matches -199..199 run function train_test:lib/fail {at:"t90/check#3"}
+}
+function t90/end {
+	function train_test:t90/check
+	function train_test:lib/end
+}
+
+# t92 the release on leaving, called directly. Five carts stand on the rail 0.7 past the plate center with an x state of
+# 0.3 and no Motion. A plain cart gets its speed back. A follower, a yielding head and a stopped head keep their Motion,
+# the pack writes theirs. A plain cart 4 blocks off gets nothing, it did not roll out of the crossing. All lose the
+# state
+function t92/run {
+	function train_test:lib/cross_stage
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~10.7 ~ ~ {Tags:["tt","tt.c","tt.r"]}
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~10.7 ~ ~ {Tags:["tt","tt.f","tt.r","train.follower"]}
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:furnace_minecart ~10.7 ~ ~ {Tags:["tt","tt.h","tt.r"]}
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:furnace_minecart ~10.7 ~ ~ {Tags:["tt","tt.k","tt.r"]}
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~14 ~ ~ {Tags:["tt","tt.x","tt.r"]}
+	scoreboard players set @e[tag=tt.h,limit=1] train.halt 3
+	scoreboard players set @e[tag=tt.k,limit=1] train.halt 1
+	scoreboard players set @e[tag=tt.r] train.cax 1
+	scoreboard players set @e[tag=tt.r] train.cv 3000
+	execute as @e[tag=tt.r] at @s run function train:cross/carry/carry
+	scoreboard players set #ok train_test 1
+	execute store result score #m train_test run data get entity @e[tag=tt.c,limit=1] Motion[0] 10000
+	execute unless score #m train_test matches 3000 run function train_test:lib/fail {at:"t92/run#1"}
+	REPEAT (['f', 'h', 'k', 'x']) as c {
+		execute store result score #m train_test run data get entity @e[tag=tt.<%c%>,limit=1] Motion[0] 10000
+		execute unless score #m train_test matches 0 run function train_test:lib/fail {at:"t92/run#<%c%>"}
+	}
+	execute if entity @e[tag=tt.r,scores={train.cax=-2147483648..2147483647}] run function train_test:lib/fail {at:"t92/run#2"}
+	execute if entity @e[tag=tt.r,scores={train.cv=-2147483648..2147483647}] run function train_test:lib/fail {at:"t92/run#3"}
+	function train_test:lib/end
+}
+
+# t91 a head yielding inside the crossing. A fueled head from x 3 brakes for a parked cart at 12.5 and comes to rest 2.5
+# short of it, x 10, on the plate. It enters the plate still creeping, so it has state, and yield writes its Motion from
+# then on. A stored entry speed would carry it out of the block
+function t91/start {
+	function train_test:lib/cross_stage
+	function train_test:lib/head
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~12.5 ~ ~ {Tags:["tt","tt.x"]}
+}
+function t91/check {
+	scoreboard players set #ok train_test 1
+	execute unless entity @e[tag=tt.h,scores={train.halt=3}] run function train_test:lib/fail {at:"t91/check#1"}
+	execute store result score #hx train_test run data get entity @e[tag=tt.h,limit=1] Pos[0] <%UNIT%>
+	execute store result score #ox train_test run data get entity @e[tag=tt.origin,limit=1] Pos[0] <%UNIT%>
+	scoreboard players operation #hx train_test -= #ox train_test
+	execute unless score #hx train_test matches <%u(9.5)%>..<%u(10.3)%> run function train_test:lib/fail {at:"t91/check#2"}
+	execute store result score #m train_test run data get entity @e[tag=tt.h,limit=1] Motion[0] 10000
+	execute unless score #m train_test matches -199..199 run function train_test:lib/fail {at:"t91/check#3"}
+	function train_test:lib/end
+}
+
+# t93 the t77 run with the foreign cart parked on the plate at x 10. The walk enters the crossing and finds it there,
+# and the head stops 2.5 short of it, about x 7.5
+function t93/start {
+	function train_test:lib/cross_stage
+	function train_test:lib/head
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~10 ~ ~ {Tags:["tt","tt.x"]}
+}
+function t93/check {
+	function train_test:lib/stopped_short
+	execute store result score #ox train_test run data get entity @e[tag=tt.origin,limit=1] Pos[0] <%UNIT%>
+	scoreboard players operation #hx train_test -= #ox train_test
+	execute unless score #hx train_test matches <%u(7)%>..<%u(8)%> run function train_test:lib/fail {at:"t93/check#1"}
+	function train_test:lib/end
+}
+
+# t94 one plate, both axes, at different times and both ways. A cart crosses east, then one north and one west, each a
+# fresh cart from 4 blocks out at 0.4. North and west carry a negative speed through enter, hold and release. Each ends
+# at least 3 past the plate center on its own row, its state gone, and leaves at its entry speed, see lib/exit_speed
+<%%
+// Leg, axis, sign along it, and the cart the next leg starts with
+const legs = [
+	["east", "x", 1, "~10 ~ ~4", "0.0d,0.0d,-0.4d"],
+	["north", "z", -1, "~14 ~ ~", "-0.4d,0.0d,0.0d"],
+	["west", "x", -1],
+];
+for (const [leg, a, sign, at, motion] of legs) {
+	const along = a === "x" ? "#rx" : "#rz";
+	const across = a === "x" ? "#rz" : "#rx";
+	const center = a === "x" ? 0 : 10;
+	const far = (a === "x" ? 10 : 0) + 3 * sign;
+	const body = [
+		"\tscoreboard players set #ok train_test 1",
+		`\texecute unless entity @e[tag=tt.c] run function train_test:lib/fail {at:"t94/${leg}#1"}`,
+		"\tfunction train_test:lib/rel_c",
+		`\texecute unless score ${along} train_test matches ${sign > 0 ? u(far) + ".." : ".." + u(far)} run function train_test:lib/fail {at:"t94/${leg}#2"}`,
+		`\texecute unless score ${across} train_test matches ${u(center) - u(0.05)}..${u(center) + u(0.05)} run function train_test:lib/fail {at:"t94/${leg}#3"}`,
+		`\texecute if score @e[tag=tt.c,limit=1] train.cax matches -2147483648..2147483647 run function train_test:lib/fail {at:"t94/${leg}#4"}`,
+		`\texecute if score @e[tag=tt.c,limit=1] train.cv matches -2147483648..2147483647 run function train_test:lib/fail {at:"t94/${leg}#5"}`,
+		`\tfunction train_test:lib/exit_speed {at:"t94/${leg}#6"}`,
+	];
+	if (at) {
+		body.push("\tkill @e[tag=tt.c]", "\tfunction train_test:lib/exit_reset");
+		body.push(`\texecute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ${at} {Tags:["tt","tt.c"],Motion:[${motion}]}`);
+	} else {
+		body.push("\tfunction train_test:lib/end");
+	}
+	emit.mcb(`function t94/${leg} {\n${body.join("\n")}\n}`);
+}
+%%>
+function t94/start {
+	function train_test:lib/cross_stage
+	function train_test:lib/exit_reset
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:minecart ~6 ~ ~ {Tags:["tt","tt.c"],Motion:[0.4d,0.0d,0.0d]}
+}
+
+# t95 a stage reset takes the crossing markers with it. A marked plate, then the plain stage, which puts a plate back in
+# the same block. A marker left over from the last test would make it a crossing
+function t95/start {
+	function train_test:lib/cross_stage
+}
+function t95/plain {
+	function train_test:lib/cross_plain
+}
+function t95/check {
+	scoreboard players set #ok train_test 1
+	execute if entity @e[type=minecraft:marker,tag=train.crossing] run function train_test:lib/fail {at:"t95/check#1"}
+	function train_test:lib/end
+}
+
+# t96 #resourcepack 1 draws one item display of the crossing model and no block display. Back to 0 after, a failed run
+# is reset by the poll's sweep of the pack's own scores no more than by this, so the reset comes before the checks
+function t96/run {
+	function train_test:lib/cross_stage
+	scoreboard players set #resourcepack train.config 1
+	execute at @e[tag=tt.origin,limit=1] run setblock ~12 ~ ~ minecraft:heavy_weighted_pressure_plate
+	execute at @e[tag=tt.origin,limit=1] positioned ~12 ~ ~ run function train:cross/marker/register
+	scoreboard players set #resourcepack train.config 0
+	scoreboard players set #ok train_test 1
+	execute at @e[tag=tt.origin,limit=1] positioned ~12 ~ ~ store result score #n train_test if entity @e[type=minecraft:item_display,tag=train.crossing_display,distance=..1,nbt={item:{components:{"minecraft:item_model":"train:crossing_flat"}}}]
+	execute unless score #n train_test matches 1 run function train_test:lib/fail {at:"t96#1"}
+	execute at @e[tag=tt.origin,limit=1] positioned ~12 ~ ~ if entity @e[type=minecraft:block_display,tag=train.crossing_display,distance=..1] run function train_test:lib/fail {at:"t96#2"}
+	execute at @e[tag=tt.origin,limit=1] positioned ~12 ~ ~ store result score #n train_test if entity @e[tag=train.crossing_display,distance=..1]
+	execute unless score #n train_test matches 1 run function train_test:lib/fail {at:"t96#3"}
+	# The held-item model, applied to a dropped item here as no player is around to hold one. Flat model and the glint
+	# override off
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:item ~12 ~ ~3 {Item:{id:"minecraft:heavy_weighted_pressure_plate",count:1},Tags:["tt","tt.i"]}
+	item modify entity @e[tag=tt.i,limit=1] contents train:cross/item/crossing_item
+	scoreboard players set #glint train_test 0
+	execute if items entity @e[tag=tt.i,limit=1] contents *[minecraft:enchantment_glint_override=true] run scoreboard players set #glint train_test 1
+	execute unless score #glint train_test matches 1 run function train_test:lib/fail {at:"t96#4"}
+	item modify entity @e[tag=tt.i,limit=1] contents train:cross/item/crossing_model
+	execute unless items entity @e[tag=tt.i,limit=1] contents *[minecraft:item_model="train:crossing",minecraft:enchantment_glint_override=false] run function train_test:lib/fail {at:"t96#5"}
+	function train_test:lib/end
+}
+# t97 the t74 break with #resourcepack 1. The crossing is drawn with an item display, which goes with it, and the
+# converted drop carries the pack's model and no glint. Back to 0 first thing in the check, so a failed run doesn't
+# leave it on for the next test
+function t97/start {
+	scoreboard players set #resourcepack train.config 1
+	function train_test:lib/cross_stage
+	execute at @e[tag=tt.origin,limit=1] run setblock ~10 ~ ~ minecraft:air
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:item ~10.2 ~ ~0.2 {Age:0s,Item:{id:"minecraft:heavy_weighted_pressure_plate",count:1},Tags:["tt","tt.near"]}
+}
+function t97/check {
+	scoreboard players set #resourcepack train.config 0
+	scoreboard players set #ok train_test 1
+	execute unless items entity @e[tag=tt.near,limit=1] contents *[minecraft:custom_data~{train:{crossing:1b}},minecraft:item_model="train:crossing",minecraft:enchantment_glint_override=false] run function train_test:lib/fail {at:"t97#1"}
+	# The item display sits half a block up, the break takes it with the marker
+	execute at @e[tag=tt.origin,limit=1] positioned ~10 ~ ~ if entity @e[tag=train.crossing_display,distance=..2] run function train_test:lib/fail {at:"t97#2"}
+	function train_test:lib/end
+}
+#endregion
+
 #region Gametest poll functions
 # t0 as a scenario, the stage first
 function t0/run {
@@ -2259,6 +2959,8 @@ for (const t of gametest.tests) {
 			`\tdata modify storage train_test:cur name set value "${t.id} step ${i + 1} of ${t.steps.length}"`,
 			"\texecute unless score #ok train_test matches 1 run function train_test:lib/report with storage train_test:cur",
 			"\texecute unless score #ok train_test matches 1 run function train_test:lib/dump",
+			// A failed step ends the test before its last step, which is where a test clears up, see lib/end
+			"\texecute unless score #ok train_test matches 1 run function train_test:lib/sweep",
 			"\texecute unless score #ok train_test matches 1 run setblock ~5 ~1 ~ minecraft:redstone_block",
 			"\texecute unless score #ok train_test matches 1 run setblock ~ ~ ~ minecraft:air",
 		];

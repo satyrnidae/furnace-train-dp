@@ -1,0 +1,62 @@
+# Raycast from the eyes, a util any module can use. Not tied to crossings. Each cast is declared in src/ray.js with its
+# target block, its hit function and its step limit, and this file writes a cast and a step function for it, so nothing
+# is a macro at run time.
+#
+# function train:ray/<name>/cast
+#
+# As the entity that looks, at its position. Walks from its eyes in 0.1 block steps along its facing, at most steps of
+# them, through the blocks of #train:ray/pass. At every step where the block is the target the hit function runs at that
+# point, as the looker. It returns nonzero to take the target and end the walk, or 0 to pass it and go on, so a hit
+# function can skip a target it doesn't want. Any block that is neither the target nor in the pass tag is solid and ends
+# the walk. Returns 1 when a hit function took a target, else 0, the solid block, the step limit and a look at nothing
+# all give 0.
+#
+# A step can jump from the block before the target straight into the block under it, when the look enters the target's
+# block less than a step above its floor. The look ends on that floor, so the first solid point is under 0.1 below it.
+# So at a solid block the point 0.1 up is tried as a target too.
+#
+# #ray on train.tmp counts the steps. A hit function that casts again would reset it.
+
+import ../ray.js
+
+REPEAT (casts) as name, c {
+	function <%name%>/cast {
+		scoreboard players set #ray train.tmp 0
+		execute rotated as @s anchored eyes positioned ^ ^ ^ run return run function train:ray/<%name%>/step
+	}
+
+	# At the current step. Returns what the rest of the walk returns
+	function <%name%>/step {
+		execute if block ~ ~ ~ <%c.target%> if function <%c.hit%> run return 1
+		execute unless block ~ ~ ~ #train:ray/pass positioned ~ ~0.1 ~ if block ~ ~ ~ <%c.target%> if function <%c.hit%> run return 1
+		execute unless block ~ ~ ~ #train:ray/pass run return 0
+		scoreboard players add #ray train.tmp 1
+		execute unless score #ray train.tmp matches <%c.steps%>.. positioned ^ ^ ^0.1 run return run function train:ray/<%name%>/step
+		return 0
+	}
+}
+
+# Blocks the walk goes through. No collision, or so flat a look passes over them: a rail is 2/16 tall and a player on
+# the track aiming between two rails looks through the rail blocks first. Pressure plates are here too, a target is
+# tested before this
+tag blocks pass {
+	#minecraft:replaceable
+	#minecraft:rails
+	#minecraft:pressure_plates
+	#minecraft:all_signs
+	#minecraft:buttons
+	#minecraft:wool_carpets
+	minecraft:moss_carpet
+	minecraft:pale_moss_carpet
+	#minecraft:small_flowers
+	minecraft:redstone_wire
+	minecraft:torch
+	minecraft:wall_torch
+	minecraft:soul_torch
+	minecraft:soul_wall_torch
+	minecraft:redstone_torch
+	minecraft:redstone_wall_torch
+	minecraft:lever
+	minecraft:tripwire
+	minecraft:tripwire_hook
+}
