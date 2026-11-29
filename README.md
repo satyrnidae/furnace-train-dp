@@ -2,7 +2,7 @@
 
 Recreates some aspects of the trains from the great TrainCarts as a somewhat janky datapack.
 
-<img width="1232" height="673" alt="Riding on a train" src="https://raw.githubusercontent.com/satyrnidae/furnace-train-dp/refs/heads/worktree-crossings-spec/docs/traininrain15.avif" />
+<img width="1232" height="673" alt="Riding on a train" src="https://raw.githubusercontent.com/satyrnidae/furnace-train-dp/refs/heads/main/docs/traininrain15.avif" />
 
 *Choo choo! (The chains are missing because I /kill'd all the block displays by accident... oh well.)*
 
@@ -11,7 +11,7 @@ Trains stop on unpowered rails and resume when they're powered. They also refuel
 
 Link train cars from head to tail (important: velocity of the train is determined solely by the head!) with any variety of chain you desire.
 
-<img width="1232" height="673" alt="don't look too hard at the trains bouncing back and forth on the hairpin turns then breaking as they furnace head gets too far away, it's fine." src="https://github.com/user-attachments/assets/06f88a43-0143-46eb-8281-7690e855ea1c" />
+<img width="1232" height="673" alt="don't look too hard at the trains bouncing back and forth on the hairpin turns then breaking as they furnace head gets too far away, it's fine." src="https://raw.githubusercontent.com/satyrnidae/furnace-train-dp/refs/heads/main/docs/fixed_train_cornering_bug.avif" />
 
 *This is fixed now but it's still funny to me.*
 
@@ -19,7 +19,7 @@ Trains load chunks as they pass through them, so they can run completely autonom
 
 Also, you can do whatever this is:
 
-<img width="1232" height="673" alt="goofy parallel minecart action; one furnace cart reciprocates while adjacent linked minecarts follow back and forth on their own rails." src="https://github.com/user-attachments/assets/d0c458ba-7f8b-42aa-8596-53f8b422fe1c" />
+<img width="1232" height="673" alt="goofy parallel minecart action; one furnace cart reciprocates while adjacent linked minecarts follow back and forth on their own rails." src="https://raw.githubusercontent.com/satyrnidae/furnace-train-dp/refs/heads/main/docs/parallel_train_chaining.avif" />
 
 *This could maybe be useful in a mob farm or something?*
 
@@ -40,7 +40,7 @@ Craft two Rails in any pattern to create a Rail Crossing. Place it where two tra
 - By default a crossing draws two base game rails on the plate. If you want to use the custom textures from the resource pack, run `/scoreboard players set #resourcepack train.config 1`. You will have to replace any crossings you have already placed, as their display will not update.
 - If a crossing stops carrying carts, it has lost its marker. As an operator, run `/execute positioned <x y z> run function train:cross/marker/register` on the plate's coordinates.
 
-<img width="1232" height="673" alt="Two trains pass perpendicularly to each other using the Rail Crossing block." src="https://github.com/user-attachments/assets/157f811d-b4a4-4d7b-bfd6-f1c5588ffa90" />
+<img width="1232" height="673" alt="Two trains pass perpendicularly to each other using the Rail Crossing block." src="https://raw.githubusercontent.com/satyrnidae/furnace-train-dp/refs/heads/main/docs/trains_at_crossing.avif" />
 
 *Criss-cross!*
 
