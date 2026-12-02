@@ -71,6 +71,7 @@ Options an operator sets are in `train.config`. All are kept over `/reload`:
 |---|---|---|
 | `#chunkload` | 0 off, anything else on | 1 when unset |
 | `#noavoid` | 1 turns braking off, for testing | 0 when unset |
+| `#extrasmoke` | 0 turns the smoke of moving head furnace carts off, anything else on | 1 when unset |
 | `#resourcepack` | 1 draws crossings with the resource pack model and gives crossing items in a player's inventory its model, applied by the `train:cross/item/changed` advancement on each inventory change, anything else draws base game rails | 0 when unset |
 
 ### Tick
@@ -83,9 +84,10 @@ Options an operator sets are in `train.config`. All are kept over `/reload`:
 4. Click catchers: stored clicks run `click/hit`.
 5. `head/rail` for every head, `follow/tick` for every follower.
 6. `cross/tick`: markers, then every cart. After head and follower control so the axis lock has the last word on Motion.
-7. `fuel/check` for heads.
-8. `chain/check`, once every 20 ticks, frees orphaned chain displays.
-9. `click/arm`, then the tick counters, and every fifth tick `chunks/pass`.
+7. `smoke/tick`: every 8th tick, moving head furnace carts give off smoke.
+8. `fuel/check` for heads.
+9. `chain/check`, once every 20 ticks, frees orphaned chain displays.
+10. `click/arm`, then the tick counters, and every fifth tick `chunks/pass`.
 
 Entities tagged `global.ignore` or `global.ignore.pos` are skipped by head and follower control.
 
@@ -115,6 +117,7 @@ Entities tagged `global.ignore` or `global.ignore.pos` are skipped by head and f
 | `cross/marker.mcb` | The marker on a crossing plate, the rails or pack display drawn on it, and the removal that goes with the plate |
 | `cross/place.mcb` | Placement, the advancement and the raycast that finds the placed plate |
 | `cross/carry.mcb` | The carry that holds a cart on one axis through the block |
+| `smoke.mcb` | One `campfire_cosy_smoke` particle every 8th tick from each head furnace cart that moves at 0.06 blocks per tick or more. Reads the speed from the sampler. Heads only, with a random per cart phase of 0 to 7 ticks so carts do not spawn on the same tick. Each particle lives about 15 seconds |
 | `fuel.mcb` | Tops up a head from coal or charcoal in a chest cart behind it |
 | `chunks.mcb` | Forceloading around coupled trains |
 
@@ -133,6 +136,7 @@ Per cart scores:
 | `train.gap`, `train.chk`, `train.tdir` | Braking: path gap, tick of the last trace, heading it looked along |
 | `train.halt`, `train.smx`, `train.smz`, `train.spx`, `train.spz` | Head hold state, saved motion and push |
 | `train.ox`, `train.oy`, `train.oz` | Where a chain display hangs from its follower while the leader is away |
+| `train.phase` | Random tick 0 to 7 of the 8 tick smoke cycle, set on first use |
 | `train.cax`, `train.cv` | Crossing axis, 1 x or 2 z, unset outside a crossing, and the signed speed along it in ten thousandths |
 | `train.sel` | Player's selected leader mid-coupling |
 

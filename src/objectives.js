@@ -44,6 +44,9 @@ module.exports = {
 			"pvz", // velocity z the tick before
 			"dir", // last heading, 0 N 1 E 2 S 3 W
 		],
+		smoke: [
+			"phase", // tick 0 to 7 of the 8 tick cycle at which the cart spawns its smoke, random
+		],
 		avoid: [
 			"gap", // path to the first foreign cart ahead
 			"chk", // tick of the last trace
