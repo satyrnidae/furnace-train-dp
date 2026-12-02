@@ -17,6 +17,8 @@ Link train cars from head to tail (important: velocity of the train is determine
 
 Trains load chunks as they pass through them, so they can run completely autonomously! To turn that off, run `/scoreboard players set #chunkload train.config 0`; any chunks the pack loaded are released within five ticks, or up to 5 seconds after a reload. Set it back to 1 to turn it on again. It defaults to on and survives `/reload`.
 
+Moving head furnace carts give off campfire smoke. To turn that off, run `/scoreboard players set #extrasmoke train.config 0`. It defaults to on and survives `/reload`.
+
 Also, you can do whatever this is:
 
 <img width="1232" height="673" alt="goofy parallel minecart action; one furnace cart reciprocates while adjacent linked minecarts follow back and forth on their own rails." src="https://raw.githubusercontent.com/satyrnidae/furnace-train-dp/refs/heads/main/docs/parallel_train_chaining.avif" />

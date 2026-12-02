@@ -53,6 +53,7 @@ const gametest = {
 		{ id: "t11_slow_contact", steps: [[1, "t11/start"], [61, "t11/check"]] },
 		{ id: "t12_same_train", steps: [[1, "t12/start"]] },
 		{ id: "t13_fresh_spawn", steps: [[1, "t13/start"], [6, "t13/check"]] },
+		{ id: "t99_smoke_phase", steps: [[1, "t99/start"], [12, "t99/check"]] },
 		{ id: "t14_boom_survivor", steps: [[1, "t14/start"]] },
 		{ id: "t15_heading_diagonal", steps: [[1, "t15/run"]] },
 		{ id: "t16_cold_start", steps: [[1, "t16/start"], [201, "t16/check"]] },

@@ -284,6 +284,23 @@ function t13/check {
 	execute unless entity @e[tag=tt.b] run function train_test:lib/fail {at:"t13/check#2"}
 }
 
+# t99 a head furnace with no smoke phase, or a stale one above 7, gets one from 0 to 7, even when it is not moving
+function t99/start {
+	function train_test:lib/begin
+	function train_test:lib/flat
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:furnace_minecart ~10 ~ ~ {Tags:["tt","tt.a"]}
+	execute at @e[tag=tt.origin,limit=1] run summon minecraft:furnace_minecart ~14 ~ ~ {Tags:["tt","tt.b"]}
+	scoreboard players reset @e[tag=tt.a,limit=1] train.phase
+	scoreboard players set @e[tag=tt.b,limit=1] train.phase 15
+}
+function t99/check {
+	scoreboard players set #ok train_test 1
+	execute unless entity @e[tag=tt.a] run function train_test:lib/fail {at:"t99/check#1"}
+	execute unless entity @e[tag=tt.b] run function train_test:lib/fail {at:"t99/check#2"}
+	execute unless score @e[tag=tt.a,limit=1] train.phase matches 0..7 run function train_test:lib/fail {at:"t99/check#3"}
+	execute unless score @e[tag=tt.b,limit=1] train.phase matches 0..7 run function train_test:lib/fail {at:"t99/check#4"}
+}
+
 # t14 different trains in a hard closing contact explode, and a coupled cart standing 2 blocks from the impact is untouched
 function t14/start {
 	function train_test:lib/begin
