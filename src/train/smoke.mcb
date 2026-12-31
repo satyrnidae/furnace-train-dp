@@ -1,0 +1,47 @@
+# Moving head furnace carts give off campfire smoke. Every 8th tick, each head that moves at 0.06 blocks per tick or more
+# lets one cosy smoke particle rise from the top of the cart. The sampler stores the speed, see sample.mcb. Carts tagged
+# global.ignore are skipped, as in the sampler. Followers do not smoke. A cosy smoke particle lives about 15 seconds, so more
+# emitters or a higher rate gives many large particles and lag. Each cart gets a random phase of 0 to 7 ticks, so carts
+# do not spawn their particles on the same tick.
+
+import ../../scale.js
+import ../objectives.js
+import ../math.mcbt
+
+# Runs in train:tick, after the sampler
+function tick {
+	# Off by #extrasmoke 0 on train.config, see train.mcb
+	execute if score #extrasmoke train.config matches 0 run return 0
+	eq #p8 train.tmp = #gen train.tmp % 8
+	execute as @e[type=minecraft:furnace_minecart,tag=!train.follower,tag=!global.ignore] run function train:smoke/cart
+}
+
+# As a furnace cart. Velocity is the position change of this tick, in units
+function cart {
+	# An unset phase, or one outside 0 to 7 that an earlier version of the pack left on the cart, gets a new one
+	execute unless score @s train.phase matches 0..7 store result score @s train.phase run random value 0..7
+	# The cart spawns on the ticks where the 8 tick counter equals its phase
+	execute unless score @s train.phase = #p8 train.tmp run return 0
+
+	abs #ax train.tmp @s train.svx
+	abs #az train.tmp @s train.svz
+	scoreboard players operation #as train.tmp = #ax train.tmp
+	scoreboard players operation #as train.tmp += #az train.tmp
+	execute if score #as train.tmp matches ..<%u(0.06) - 1%> run return 0
+	# With a count of 0, the offsets are the particle velocity: 0.07 blocks per tick up, as a campfire does
+	execute at @s run particle minecraft:campfire_cosy_smoke ~ ~0.9 ~ 0 0.07 0 1 0 normal
+}
+
+# The phase of the cart in the smoke cycle
+function load minecraft:load {
+	REPEAT (objectives.smoke) as o {
+		scoreboard objectives add train.<%o%> dummy
+	}
+}
+
+# Removes this module's objectives
+function uninstall train:uninstall {
+	REPEAT (objectives.smoke) as o {
+		scoreboard objectives remove train.<%o%>
+	}
+}
